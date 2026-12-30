@@ -18,7 +18,7 @@ export const POSES = {
   flick: { f: [[1.05, 1.35, .7], [.22, .30, .2], [.30, .40, .25], [.36, .44, .3]], th: [.45, .55, .5, .3], s: .9 },
   cup:   { f: [[.28, .38, .26], [.28, .40, .28], [.30, .40, .28], [.36, .44, .30]], th: [.10, -.10, .25, .25], s: .8 },
   over:  { f: [[.62, .42, .26], [.82, .46, .28], [.96, .50, .30], [1.02, .54, .32]], th: [-.05, -.38, .10, .14], s: 1.35 },
-  hang:  { f: [[.10, .26, .20], [.16, .32, .24], [.24, .40, .28], [.34, .46, .32]], th: [.12, -.05, .28, .30], s: 1.25 },
+  hang:  { f: [[.10, .26, .20], [.16, .32, .24], [.24, .40, .28], [.34, .46, .32]], th: [.12, -.05, .28, .30], s: 1.7 },
   limp:  { f: [[.30, .50, .36], [.38, .58, .42], [.46, .64, .46], [.52, .70, .48]], th: [.18, .10, .30, .25], s: .8 },
 };
 const SPREAD = [.12, .02, -.10, -.24];
@@ -31,9 +31,9 @@ export class ShadowHand {
     this.armMat = armMaterial({ rim: .55 }); this.arm = new THREE.Mesh(sys.tube[lod], this.armMat); this.arm.frustumCulled = false; this.arm.castShadow = false;
     sys.scene.add(this.root, this.arm); this.cur = new Float32Array(18); this.tgt = new Float32Array(18); this.anchor = new THREE.Vector3(); this.anchorTan = new THREE.Vector3(0, 1, 0); this.pos = new THREE.Vector3(); this.quat = new THREE.Quaternion(); this.prev = new THREE.Vector3(); this.reset();
   }
-  reset() { this.side = 1; this.scale = 1; this.seed = Math.random() * 100; this.dis = 1; this.disTo = 0; this.disK = 8; this.twitch = .05; this.poseK = 14; this.armOn = true; this.armR = 1.9; this.armTension = .42; this.smoke = 1; this.fade = 1; this.flash = 0; this.auto = null; this.busy = true; this.setPose('limp', 1e3); this.cur.set(this.tgt); this.root.visible = this.arm.visible = false; this._emit = 0; this._fresh = true; this.ttl = 7; }
+  reset() { this.side = 1; this.scale = 1; this.seed = Math.random() * 100; this.dis = 1; this.disTo = 0; this.disK = 8; this.twitch = .05; this.poseK = 14; this.armOn = true; this.armR = 1.9; this.armTension = .42; this.smoke = 1; this.fade = 1; this.flash = 0; this.auto = null; this.busy = true; this.setPose('limp', 1e3); this.cur.set(this.tgt); this.root.visible = this.arm.visible = false; this._emit = 0; this._fresh = true; this.ttl = 7; this.slim = .94; }
   setPose(name, k = 14) {
-    const p = typeof name === 'string' ? POSES[name] : name; for (let i = 0; i < 4; i++) { for (let j = 0; j < 3; j++) this.tgt[i * 4 + j] = p.f[i][j]; this.tgt[i * 4 + 3] = SPREAD[i] * (p.s - 1); }
+    const p = typeof name === 'string' ? POSES[name] : name; for (let i = 0; i < 4; i++) { for (let j = 0; j < 3; j++) this.tgt[i * 4 + j] = p.f[i][j]; this.tgt[i * 4 + 3] = p.lat ? p.lat[i] : SPREAD[i] * (p.s - 1); }
     this.th = this.th || new Float32Array(4); this.thT = p.th; this.poseK = k; if (k > 500) this.th.set(p.th); return this;
   }
   /** Đặt cổ tay: dir = hướng ngón, up = mu bàn tay hướng ra. */
@@ -52,11 +52,11 @@ export class ShadowHand {
     for (let i = 0; i < 4; i++) { const b = i * 4; for (let j = 0; j < 4; j++) this.cur[b + j] += (this.tgt[b + j] - this.cur[b + j]) * k; for (let j = 0; j < 3; j++) { const o = B[FINGERS[i] + (j + 1)], n = noise1(time * (1.1 + i * .23) + j * .4, this.seed + i) * tw; _e.set(-this.cur[b + j] - n, 0, j === 0 ? this.cur[b + 3] : 0); o.quaternion.copy(o.userData.rest).multiply(_q.setFromEuler(_e)); } }
     for (let j = 0; j < 4; j++) this.th[j] += (this.thT[j] - this.th[j]) * k; const n = noise1(time * .9, this.seed + 7) * tw;
     _e.set(-this.th[0] - n, 0, -this.th[1]); B.thumb1.quaternion.copy(B.thumb1.userData.rest).multiply(_q.setFromEuler(_e)); _e.set(-this.th[2] - n, 0, 0); B.thumb2.quaternion.copy(B.thumb2.userData.rest).multiply(_q.setFromEuler(_e)); _e.set(-this.th[3], 0, 0); B.thumb3.quaternion.copy(B.thumb3.userData.rest).multiply(_q.setFromEuler(_e));
-    this.root.position.copy(this.pos); this.root.quaternion.copy(this.quat); this.root.scale.set(this.scale * this.side, this.scale, this.scale);
+    this.root.position.copy(this.pos); this.root.quaternion.copy(this.quat); this.root.scale.set(this.scale * this.side * this.slim, this.scale * this.slim, this.scale);
     const u = this.mat.uniforms, a = this.armMat.uniforms; u.uDissolve.value = a.uDissolve.value = this.dis; u.uFade.value = a.uFade.value = this.fade; this.flash = damp(this.flash, 0, 9, dt); u.uFlash.value = a.uFlash.value = this.flash;
     if (this.armOn) {
       const S = this.scale; _z.set(0, 0, 1).applyQuaternion(this.quat); _y.set(0, 1, 0).applyQuaternion(this.quat); a.uP3.value.copy(this.pos).addScaledVector(_z, -.80 * S); const L = a.uP3.value.distanceTo(this.anchor);
-      a.uP0.value.copy(this.anchor); a.uP1.value.copy(this.anchor).addScaledVector(this.anchorTan, L * this.armTension); a.uP2.value.copy(a.uP3.value).addScaledVector(_z, -L * this.armTension * .9); a.uUp.value.copy(_y); a.uR1.value = .222 * S; a.uR0.value = .222 * S * this.armR; a.uLen.value = L / S;
+      a.uP0.value.copy(this.anchor); a.uP1.value.copy(this.anchor).addScaledVector(this.anchorTan, L * this.armTension); a.uP2.value.copy(a.uP3.value).addScaledVector(_z, -L * this.armTension * .9); a.uUp.value.copy(_y); a.uR1.value = .222 * S * this.slim; a.uR0.value = .222 * S * this.armR; a.uLen.value = L / S;
     }
     const sp = this._fresh ? 0 : _p.copy(this.pos).sub(this.prev).length() / Math.max(dt, 1e-3); this.prev.copy(this.pos); this._fresh = false; this.speed = sp;
     if (this.sys.smoke && this.smoke > 0 && this.dis < .8) { this._emit += dt * (2 + Math.min(sp, 14) * 2.2) * this.smoke; while (this._emit > 1) { this._emit--; const S = this.scale; _p.set(rand(-.35, .35), rand(-.1, .1), rand(-.7, 1.1)).multiplyScalar(S).applyQuaternion(this.quat).add(this.pos); this.sys.smoke.puff(_p.x, _p.y, _p.z, { s0: .28 * S, s1: .95 * S, life: rand(.45, .95), a: .5, vx: rand(-.2, .2), vy: rand(.1, .5), vz: rand(-.2, .2) }); } }

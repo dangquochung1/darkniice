@@ -2,15 +2,16 @@
 import * as THREE from 'three';
 import { TAU, rand, lerp } from '../core/util.js';
 
-function smokeAtlas() {
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+let atlas = null;
+export function smokeAtlas() {
+  if (atlas) return atlas; const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, S, S);      // nền đen đặc: shader đọc độ đậm ở kênh đỏ
   for (let k = 0; k < 4; k++) {
     const ox = (k % 2) * 256 + 128, oy = (k >> 1) * 256 + 128;
     for (let i = 0; i < 70; i++) { const a = Math.random() * TAU, r = Math.random() ** .8 * 74, px = ox + Math.cos(a) * r, py = oy + Math.sin(a) * r, q = rand(14, 44) * (1 - r / 130); const g = x.createRadialGradient(px, py, 0, px, py, q); g.addColorStop(0, `rgba(255,255,255,${rand(.10, .26)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px - q, py - q, q * 2, q * 2); }
     // sợi khói mảnh kiểu nét cọ
     x.lineCap = 'round'; for (let i = 0; i < 16; i++) { const a = rand(TAU), r0 = rand(20, 62); let px = ox + Math.cos(a) * r0, py = oy + Math.sin(a) * r0, d = a + rand(-1.2, 1.2); x.strokeStyle = `rgba(255,255,255,${rand(.10, .34)})`; x.lineWidth = rand(1, 4.5); x.beginPath(); x.moveTo(px, py); for (let j = 0; j < 8; j++) { d += rand(-.45, .45); px += Math.cos(d) * 7; py += Math.sin(d) * 7; x.lineTo(px, py); } x.stroke(); }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+  const t = atlas = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
 
 class Pool {

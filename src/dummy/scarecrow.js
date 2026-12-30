@@ -35,7 +35,10 @@ export const SHADOW_DIR = new THREE.Vector3(-5, 0, 17).normalize();   // hướn
 export class Dummies {
   constructor(scene, eyes) {
     this.scene = scene; this.eyes = eyes; this.list = []; this.moving = false; this.total = 0; this.onHit = null; this.time = 0;
-    this.im = new THREE.InstancedMesh(buildScarecrow(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), MAX); this.im.castShadow = this.im.receiveShadow = true; this.im.frustumCulled = false; this.im.count = 0; for (let i = 0; i < MAX; i++) this.im.setColorAt(i, _c.setRGB(1, 1, 1)); scene.add(this.im);
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    // mờ dần khi sát ống kính, để camera có lùi vào giữa đám bù nhìn cũng không bị che
+    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `float nd = clamp((length(vViewPosition) - 1.0) / 1.9, 0., 1.); if (nd < .999) { vec2 bq = mod(floor(gl_FragCoord.xy), 4.); float ba = mod(bq.x + bq.y * 2., 4.); if (nd <= fract((ba * 4. + mod(bq.x * 3. + bq.y, 4.)) / 16. + .03)) discard; }\n#include <map_fragment>`); };
+    this.im = new THREE.InstancedMesh(buildScarecrow(), mat, MAX); this.im.castShadow = this.im.receiveShadow = true; this.im.frustumCulled = false; this.im.count = 0; for (let i = 0; i < MAX; i++) this.im.setColorAt(i, _c.setRGB(1, 1, 1)); scene.add(this.im);
   }
   add(x, z) {
     if (this.list.length >= MAX) return null; const d = { pos: new THREE.Vector3(x, 0, z), home: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), yaw: 0, tx: 0, tz: 0, vx: 0, vz: 0, sq: 1, vsq: 0, flash: 0, held: 0, holder: null, idle: 9, spin: 0, marks: [], markT: 0, hop: 0, born: 0, phase: rand(TAU), dmg: 0, dead: false, alive: true, chest: new THREE.Vector3(), radius: .45 };

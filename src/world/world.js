@@ -98,7 +98,7 @@ export class World {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uGloom;' + NOISE)
         .replace('#include <map_fragment>', /* glsl */`
           float r = length(vW.xz); float n = fbm(vW.xz * .55), n2 = fbm(vW.xz * 2.7 + 4.);
-          vec3 st = texture2D(map, vW.xz * .165).rgb; float l = dot(st, vec3(.3,.59,.11));
+          vec3 st = texture2D(map, vW.xz * vec2(.188, .2175) + vec2(.31, .37)).rgb; float l = dot(st, vec3(.3,.59,.11));
           st = mix(vec3(l), st, .55) * mix(.62, 1.02, n) * vec3(.72,.86,.96);
           st = mix(st, vec3(.045,.10,.115), smoothstep(.52,.72,n2) * .55 * smoothstep(3., 9., r));
           vec3 soil = mix(vec3(.020,.048,.066), vec3(.070,.135,.150), n2) * (.75 + .5 * n);

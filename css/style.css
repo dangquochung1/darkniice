@@ -30,7 +30,7 @@ kbd{display:inline-block;min-width:1.55em;padding:0 .38em;font:600 .82em/1.55 "B
 #ui.idle .play{opacity:0}
 
 /* ---- tâm trạng quái */
-#mood{position:absolute;left:22px;top:18px;display:flex;gap:14px;align-items:center;padding:10px 20px 11px 14px;background:linear-gradient(90deg,#070d18e8,#070d18b8 70%,#070d1800);max-width:420px}
+#mood{position:absolute;left:22px;top:18px;display:flex;gap:14px;align-items:center;padding:10px 58px 11px 14px;background:linear-gradient(90deg,#070d18e8,#070d18c4 78%,#070d1800);max-width:460px}
 #mood svg{width:62px;flex:none}#mood .w{fill:#cfeaf6}#mood .p{fill:var(--ink)}#mood .d{fill:#33536b}
 #mood[data-m=doi] .w{fill:#f0d9d6}#mood[data-m=doi] .p{fill:var(--seal)}#mood[data-m=cuong] .w{fill:#fff}#mood[data-m=cuong] .d{fill:#fff}
 #mood span,#mood small{display:block;font-size:13px;color:#b7cfda}#mood b{font:700 30px/1.05 Charm,serif;color:#fff}
@@ -56,7 +56,7 @@ kbd{display:inline-block;min-width:1.55em;padding:0 .38em;font:600 .82em/1.55 "B
 
 /* ---- bảng bù nhìn */
 #panel{position:absolute;right:20px;top:18px;width:304px;padding:13px 16px 14px;background:#070d18d4}
-#panel h2{font:700 25px/1.1 Charm,serif;margin-bottom:9px;display:flex;justify-content:space-between}#panel h2 span{font:600 18px/1.5 "Be Vietnam Pro",sans-serif;color:var(--sky)}
+#panel summary{font:700 25px/1.1 Charm,serif;display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;pointer-events:auto}#panel summary::-webkit-details-marker{display:none}#panel summary span{margin-left:auto;font:600 18px/1.5 "Be Vietnam Pro",sans-serif;color:var(--sky)}#panel summary::after{content:"";width:9px;height:9px;border:solid var(--sky);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}#panel[open] summary{margin-bottom:9px}#panel[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}#panel summary:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
 .row{display:flex;gap:6px;margin-bottom:6px}.row button,#tools button,#help>button{flex:1 1 auto;min-height:34px;padding:0 6px;background:#1b3046;font-size:13px;font-weight:600;white-space:nowrap;transition:background .15s}.row button:hover,#tools button:hover,#help>button:hover{background:#2f5474}.row button[data-a=clear]:hover{background:var(--seal)}
 .tog{display:flex;gap:9px;align-items:center;min-height:32px;font-size:14px;cursor:pointer}.tog input{width:17px;height:17px;accent-color:#7fc4e2}
 dl{margin:4px 0 8px;font-size:14px}dl div{display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid #29435a}dt{color:#b7cfda}dd{font-weight:600;font-variant-numeric:tabular-nums}
@@ -70,6 +70,6 @@ dialog{position:fixed;inset:0;margin:auto;width:min(860px,94vw);height:fit-conte
 dialog h2{font:700 38px/1 Charm,serif;margin-bottom:14px}dialog h3{font-size:15px;color:var(--sky);margin-top:12px}dialog h3:first-child{margin-top:4px}dialog p{font-size:14.5px;color:#d3e2ea}.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:30px}
 table{border-collapse:collapse;font-size:14.5px}th{text-align:left;white-space:nowrap;padding:6px 16px 6px 0;vertical-align:top;color:#fff}td{padding:6px 0;color:#d3e2ea}tr+tr{border-top:1px solid #21384d}#help>button{display:block;min-width:130px;min-height:42px;margin:18px 0 0 auto;font-size:15px}
 .cinema #panel,.cinema #tools,.cinema #bar,.cinema #mood,.cinema #decoy{opacity:0;transition:opacity .15s}#panel,#tools,#bar,#mood{transition:opacity .4s}
-@media(max-width:1000px){#panel{width:232px}.row{flex-wrap:wrap}.ofuda{width:54px;height:84px}.ofuda svg{left:9px;width:36px}.ofuda b{top:46px}.ofuda small{font-size:9px}#mood small{display:none}#tools{bottom:134px}}
+@media(max-width:1000px){#panel{width:232px}.row{flex-wrap:wrap}.ofuda{width:54px;height:84px}.ofuda svg{left:9px;width:36px}.ofuda b{top:46px}.ofuda small{font-size:9px}#mood small{display:none}#tools{bottom:134px}#decoy{bottom:180px}}
 @media(max-width:720px){.cols{grid-template-columns:1fr}#panel dl,#panel .tog{display:none}.ofuda{width:44px}.ofuda svg{left:7px;width:30px}.gap{width:2px}#skills{gap:3px}}
 @media(prefers-reduced-motion:reduce){.ofuda,.ofuda.ready,#mood.pop svg{animation:none}}

@@ -59,6 +59,10 @@ void main(){
   col = mix(vec3(g), col, uSat);
   // ngả chàm trong vùng tối, giữ đúng bảng màu của tranh gốc
   col = mix(col, col * vec3(0.86, 0.97, 1.10) + vec3(0.004, 0.010, 0.022), 0.6);
+  // đưa vùng xám về dải xanh thép đo từ tranh gốc; da, vàng, đỏ (tông ấm) và màu đã đậm thì giữ nguyên
+  g = dot(col, vec3(0.299, 0.587, 0.114)); float tn = sqrt(clamp(g, 0., 1.)); vec3 st = vec3(.30 + .58 * tn, 0., 2.35 - 1.42 * tn); st.g = (1. - .299 * st.r - .114 * st.b) / .587;
+  float hi = max(col.r, max(col.g, col.b)), sa = (hi - min(col.r, min(col.g, col.b))) / (hi + 1e-4), warm = smoothstep(.0, .10, (col.r - col.b) / (hi + 1e-4));
+  col = mix(col, g * st, .55 * clamp(1. - sa / ((st.b - st.r) / st.b), 0., 1.) * (1. - warm));
   // bóng tối bò vào từ rìa màn hình như mực loang
   vec2 q = (uv - .5) * vec2(asp, 1.0); float r = length(q);
   float n = fbm(q * 3.5 + vec2(uTime * .06, -uTime * .09));

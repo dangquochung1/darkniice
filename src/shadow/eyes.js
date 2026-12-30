@@ -37,7 +37,7 @@ export class EyeField {
   update(dt, cam, focus) {
     this.time += dt; _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1); let w = 0; const L = this.list;
     for (let i = 0; i < L.length; i++) {
-      const e = L[i]; e.blink -= dt; if (e.blink < -.12) e.blink = 1.5 + Math.random() * 6; const want = e.blink < 0 && !e.dying ? .05 : e.want; e.open = damp(e.open, want, e.blink < 0 ? 40 : e.speed, dt); if (e.dying && e.open < .02) continue; L[w] = e;
+      const e = L[i]; e.blink -= dt; if (e.blink < -.12) e.blink = 1.5 + Math.random() * 6; const want = e.blink < 0 && !e.dying ? Math.min(.05, e.want) : e.want; e.open = damp(e.open, want, e.blink < 0 ? 40 : e.speed, dt); if (e.dying && e.open < .02) continue; L[w] = e;
       if (e.parent) { e.parent.updateWorldMatrix(true, false); _v.copy(e.pos).applyMatrix4(e.parent.matrixWorld); e.pscale = e.parent.matrixWorld.getMaxScaleOnAxis(); } else { _v.copy(e.pos); e.pscale = 1; } e.world.copy(_v);
       const t = e.target || focus; if (t) { _c.copy(t).sub(_v).normalize(); const lx = _c.dot(_r), ly = _c.dot(_u); e.lx = damp(e.lx, clamp(lx, -1, 1) + noise1(this.time * 1.7, e.seed) * .12, 7, dt); e.ly = damp(e.ly, clamp(ly, -1, 1) + noise1(this.time * 1.3, e.seed + 9) * .12, 7, dt); }
       const j = w * 4; this.a[j] = _v.x; this.a[j + 1] = _v.y; this.a[j + 2] = _v.z; this.a[j + 3] = e.r * e.pscale * e.scale; this.b[j] = e.open; this.b[j + 1] = e.lx; this.b[j + 2] = e.ly; this.b[j + 3] = e.glow; this.c[j] = e.tilt; this.c[j + 1] = e.bias * e.pscale; this.c[j + 2] = e.alpha; this.c[j + 3] = e.halo; w++;

@@ -23,15 +23,15 @@ void main(){
   if (uSmoky > .001 && smoothstep(.34, 1., f) * uSmoky > wisps + .16) discard;
   // vệt cọ dọc theo khối
   float brush = vnoise(vec2(q.x * 9. + q.z * 7., q.y * 1.6 + body * 2.)) * .55 + vnoise(vec2(q.x * 23. - q.z * 19., q.y * 3.1)) * .45;
-  float sky = pow(clamp(dot(N, uSky) * .5 + .5, 0., 1.), 3.);
+  float sky = pow(clamp(dot(N, uSky) * .5 + .5, 0., 1.), 3.) * smoothstep(-.4, .7, vAO) * (gl_FrontFacing ? 1. : .12);
   vec3 c = uInk * (.55 + brush * .9);
   c += vec3(.018, .050, .086) * sky * (.35 + brush * 1.5) * (1. - .55 * body);
   c += vec3(.030, .075, .115) * smoothstep(.62, .80, brush) * sky * .8;
-  c *= mix(.45, 1., vAO);
+  c *= mix(.45, 1., max(vAO, 0.));
   // móng tay xanh xám, sáng hơn da như trong tranh
   float nail = smoothstep(.35, .75, vNail); c = mix(c, vec3(.030, .066, .094) * (.55 + brush * .8 + sky * .9), nail); c *= 1. - .75 * smoothstep(.02, .3, vNail) * (1. - nail);
-  float line = smoothstep(.70, .97, f) * (.30 + wisps * 1.1);
-  c += uRim * line * uRimGain;
+  float line = smoothstep(.70, .97, f) * (.30 + wisps * 1.1) * (gl_FrontFacing ? 1. : .15);
+  c += uRim * line * uRimGain * smoothstep(.10, .75, vAO);
   c += vec3(.55, 1.05, 1.45) * burn * .9;
   c = mix(c, vec3(.75, .95, 1.1), uFlash);
   gl_FragColor = vec4(c, 1.);
@@ -39,7 +39,7 @@ void main(){
 }`;
 
 const VERT = NOISE + /* glsl */`
-uniform float uTime, uWobble, uScale, uSway, uTail; varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
+uniform float uTime, uWobble, uScale, uSway, uTail; uniform vec3 uTether; varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
 #ifdef USE_AO_ATTR
 attribute vec4 color;
 #endif
@@ -55,7 +55,7 @@ void main(){
   float w = fbm3(position * uScale * 1.4 + vec3(0., uTime * .35, uTime * .12)) - .5;
   transformed += objectNormal * w * uWobble;
   #ifdef USE_AO_ATTR
-  transformed.y += color.b * uTail * 1.05; transformed.xz *= 1. - color.b * uTail * .75;
+  transformed.y += color.b * uTail * .62; transformed.xz *= 1. - color.b * uTail * .30; transformed += uTether * pow(color.b, 1.45); transformed.y -= sin(color.b * 3.14159) * .10 * length(uTether);
   float lg = color.b * uSway; transformed.x += sin(uTime * 2.6 + position.y * 3.4 + position.x * 5.) * .20 * lg; transformed.z += cos(uTime * 2.1 + position.y * 2.9 + position.x * 7.) * .22 * lg;
   #endif
   #include <skinning_vertex>
@@ -85,7 +85,7 @@ void main(){
   vec2 e = vec2(1.12, .90); vec3 o = X * position.x * e.x + Y * position.y * e.y;
   vec3 p = c + o * r; p += (X * sin(uTime * 1.9 + L * 1.7 + uSeed) + Y * cos(uTime * 1.5 + L * 1.3)) * uR1 * .22 * sin(t * 3.14159);
   vec3 nn = normalize(X * position.x * e.y + Y * position.y * e.x);
-  vP = vec3(position.x * .32, L * .55, position.y * .32) + uSeed; vAO = 1.; vNail = 0.; vDis = smoothstep(.16, 0., t) * .85;
+  vP = vec3(position.x * .32, L * .55, position.y * .32) + uSeed; vAO = min(mix(-.72, 1., smoothstep(.08, .72, t)), mix(1., -.3, smoothstep(.50, .88, abs(dot(T, normalize(cameraPosition - p))))));      // gốc tay và đoạn nhìn dọc ống thì tối hẳn vNail = 0.; vDis = smoothstep(.16, 0., t) * .85;
   vN = normalize(mat3(viewMatrix) * nn); vec4 mvPosition = viewMatrix * vec4(p, 1.); vV = -mvPosition.xyz; vW = p; gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -100,7 +100,7 @@ export function shadowMaterial(o = {}) {
     vertexShader: VERT, fragmentShader: FRAG, fog: true, side: o.side ?? THREE.FrontSide,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: shared.uTime, uSky: shared.uSky,
-      uDissolve: { value: o.dissolve ?? 0 }, uSmoky: { value: o.smoky ?? 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uWobble: { value: o.wobble ?? 0 }, uSway: { value: o.sway ?? 0 }, uTail: { value: 0 }, uScale: { value: o.scale ?? 1 }, uRimGain: { value: o.rim ?? .55 },
+      uDissolve: { value: o.dissolve ?? 0 }, uSmoky: { value: o.smoky ?? 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uWobble: { value: o.wobble ?? 0 }, uSway: { value: o.sway ?? 0 }, uTail: { value: 0 }, uTether: { value: new THREE.Vector3() }, uScale: { value: o.scale ?? 1 }, uRimGain: { value: o.rim ?? .55 },
       uInk: { value: new THREE.Color(o.ink ?? 0x000000).setRGB(...(o.inkRGB ?? [.0075, .0125, .024])) }, uRim: { value: new THREE.Color().setRGB(...(o.rimRGB ?? [.42, .70, .86])) },
     },
   });
