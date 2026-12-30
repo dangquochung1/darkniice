@@ -1,0 +1,30 @@
+"""Bím tóc ba lọn bện thật quanh đường BRAID, thắt nơ chàm và đuôi tua như trong tranh. Trả về đỉnh, mặt, màu, tham số dọc bím (0..số đốt)."""
+import numpy as np
+from hero_joints import BRAID
+V = lambda *a: np.array(a, float)
+def spline(P, n):
+    from scipy.interpolate import CubicSpline; s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; cs = CubicSpline(s, P); t = np.linspace(0, s[-1], n); return cs(t), cs(t, 1), np.interp(t, s, np.arange(len(P))), t
+def build():
+    rng = np.random.default_rng(2); P0 = np.vstack([[.104, 1.312, .012], BRAID]); C, T, U, t = spline(P0, 260); U = np.maximum(U - 1, 0); T /= np.linalg.norm(T, axis=1, keepdims=True); out = np.stack([np.full(len(C), .28), np.zeros(len(C)), np.ones(len(C))], 1); N = out - T * (out * T).sum(1, keepdims=True); N /= np.linalg.norm(N, axis=1, keepdims=True); B = np.cross(T, N); Lt = t[-1]; te = np.interp(5.35, U, t); VV, FF, CC, UU = [], [], [], []; off = 0
+    HI, MID, LO, INK = V(.900, .915, .955), V(.775, .800, .868), V(.560, .585, .720), V(.150, .160, .270)
+    def push(v, f, c, u): nonlocal off; VV.append(v); FF.append(f + off); CC.append(c); UU.append(u); off += len(v)
+    # ---- ba lọn
+    n = 150; k = np.linspace(0, te, n); I = lambda A: np.stack([np.interp(k, t, A[:, i]) for i in range(3)], 1); c, tt, nn, bb, uu = I(C), I(T), I(N), I(B), np.interp(k, t, U); fq = 2 * np.pi / .080; m = 14; taper = np.interp(k / te, [0, .08, .55, 1], [.90, 1.08, 1.0, .74]); ring = np.arange(m) / m * 2 * np.pi
+    for s in range(3):
+        ph = fq * k + s * 2 * np.pi / 3; ox = .0118 * np.sin(ph); oz = .0062 * np.sin(2 * ph); cen = c + bb * (ox * taper)[:, None] + nn * (oz * taper)[:, None]; d = np.gradient(cen, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); no = nn - d * (nn * d).sum(1, keepdims=True); no /= np.linalg.norm(no, axis=1, keepdims=True); si = np.cross(d, no); ra, rb = .0125 * taper, .0085 * taper; v = cen[:, None] + si[:, None] * (np.cos(ring)[None] * ra[:, None])[..., None] + no[:, None] * (np.sin(ring)[None] * rb[:, None])[..., None]
+        f = [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m) for i in range(n - 1) for j in range(m)] + [(i * m + j, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n - 1) for j in range(m)]
+        up = np.sin(ring)[None] * np.ones((n, 1)); edge = np.abs(np.cos(ring))[None] * np.ones((n, 1)); lit = np.clip(.5 + .5 * up, 0, 1); depth = np.clip((oz / .0062 + 1) / 2, 0, 1)[:, None]; col = LO + (MID - LO) * np.clip(lit * .8 + depth * .45, 0, 1)[..., None]; hl = np.exp(-((np.cos(ring)[None] - .15 * np.sin(ph)[:, None]) / .30) ** 2) * np.clip(up, 0, 1) * (.35 + .65 * np.clip(np.cos(ph)[:, None] * .5 + .5, 0, 1)); col = col + (HI - col) * (hl * .85)[..., None]; line = np.zeros((n, m)); line[:, [0, m // 2]] = .80; line[:, 3] = np.where((np.arange(n) // 9 + s) % 3 == 0, .34, .0); line[:, 5] = np.where((np.arange(n) // 7 + s) % 4 == 1, .28, 0); col = col + (INK - col) * line[..., None]; push(v.reshape(-1, 3), np.array(f), col.reshape(-1, 3), np.repeat(uu, m))
+    # ---- dây buộc và nơ
+    TI = V(.075, .095, .200); ie = np.argmin(np.abs(t - te)); ce, Te, Ne, Be, ue = C[ie], T[ie], N[ie], B[ie], U[ie]
+    def tube(pts, r, col, u, sec=8, cap=True):
+        pts = np.asarray(pts, float); r = np.broadcast_to(r, len(pts)).astype(float).copy(); d = np.gradient(pts, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-12; a = Ne - d * (d @ Ne)[:, None]; a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-9; b = np.cross(d, a); q = np.arange(sec) / sec * 2 * np.pi; v = pts[:, None] + (a[:, None] * np.cos(q)[None, :, None] + b[:, None] * np.sin(q)[None, :, None]) * r[:, None, None]; f = [(i * sec + j, (i + 1) * sec + (j + 1) % sec, i * sec + (j + 1) % sec) for i in range(len(pts) - 1) for j in range(sec)] + [(i * sec + j, (i + 1) * sec + j, (i + 1) * sec + (j + 1) % sec) for i in range(len(pts) - 1) for j in range(sec)]; cc = np.broadcast_to(np.asarray(col, float), (len(pts), sec, 3)) if np.ndim(col) < 3 else col; push(v.reshape(-1, 3), np.array(f), cc.reshape(-1, 3).copy(), np.repeat(np.broadcast_to(u, len(pts)), sec))
+    for o in (-.006, .000, .006): q = np.linspace(0, 2 * np.pi, 17); tube([ce + Te * o + (Be * np.cos(x) * 1.12 + Ne * np.sin(x) * .92) * .0120 for x in q], .0036, TI * (1.25 if o == 0 else .9), ue, 6)
+    for s in (-1, 1):
+        q = np.linspace(0, np.pi * 2, 18); tube([ce + Ne * (.0125 + .004 * np.sin(x)) + Be * s * (.0135 - .0135 * np.cos(x)) + Te * (-.0065 * np.sin(x) * (1 + .3 * np.cos(x)) + .002) for x in q], .0026, TI * 1.15, ue, 6); q = np.linspace(0, 1, 9); tube([ce + Ne * (.0125 - .003 * x) + Be * s * (.004 + .013 * x) + Te * (.004 + .040 * x) for x in q], .0032 * (1 - q * .45), TI, ue + q * .9, 5)
+    # ---- đuôi tua xòe
+    ne = 16; k2 = np.linspace(te, Lt, ne); I2 = lambda A: np.stack([np.interp(k2, t, A[:, i]) for i in range(3)], 1); c2, t2, n2, b2, u2 = I2(C), I2(T), I2(N), I2(B), np.interp(k2, t, U)
+    for j in range(26):
+        a = rng.uniform(0, 2 * np.pi); r0 = np.sqrt(rng.uniform(.02, 1)) * .0085; L = rng.uniform(.74, 1.04); x = np.linspace(0, 1, ne); fl = np.sin(np.clip(x * 1.15, 0, 1) * np.pi * .80) * 1.35 + .75 - .35 * x; bend = rng.normal(0, .010); q = np.stack([np.interp(x * L, x, c2[:, i], right=None) for i in range(3)], 1); ex = np.clip(x * L - 1, 0, None)[:, None] * (Lt - te) * t2[-1]; pts = q + ex + b2 * (np.cos(a) * r0 * fl * 1.35 + bend * x ** 2)[:, None] + n2 * (np.sin(a) * r0 * fl)[:, None]; w = np.sin(np.clip(x * .92 + .08, 0, 1) * np.pi) ** .6 * .0050 + .0004; w[-1] = .0002; sh = rng.uniform(0, 1); front = np.clip(np.sin(a) * .5 + .5, 0, 1); bc = LO * .92 + (HI - LO * .92) * (front * .65 + sh * .35); col = np.repeat((bc[None] * (1 - .25 * np.exp(-x[:, None] * 6)))[:, None], 6, 1).copy(); col[:, 0] = col[:, 0] * .45 + INK * .55; tube(pts, w, col, u2, 6)
+    V_, F_, C_, U_ = np.concatenate(VV), np.concatenate(FF), np.concatenate(CC).clip(0, 1), np.concatenate(UU)
+    # hướng mặt: pháp tuyến phải hướng ra ngoài
+    return V_, F_, C_, U_

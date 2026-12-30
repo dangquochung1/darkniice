@@ -1,0 +1,66 @@
+// Hiệu ứng: cổng bóng tối, vết vuốt, tia va chạm, vương miện mực, vòm tối.
+import * as THREE from 'three';
+import { NOISE } from '../core/glsl.js';
+import { shared } from './materials.js';
+import { damp, rand, TAU, clamp } from '../core/util.js';
+
+const UP = new THREE.Vector3(0, 1, 0), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+
+class FxPool {
+  constructor(scene, make) { this.scene = scene; this.make = make; this.list = []; }
+  get() { let o = this.list.find((x) => !x.on); if (!o) { o = this.make(); o.mesh.frustumCulled = false; this.scene.add(o.mesh); this.list.push(o); } o.on = true; o.t = 0; o.mesh.visible = true; return o; }
+  update(dt, f) { for (const o of this.list) if (o.on) { o.t += dt; if (f(o, dt)) { o.on = false; o.mesh.visible = false; } } }
+}
+
+export class Fx {
+  constructor(scene, smoke, sparks) {
+    this.scene = scene; this.smoke = smoke; this.sparks = sparks;
+    const V = `varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+    // ---- cổng: vực bóng xoáy, mở trên mặt đất dưới bóng địch, trên tường hoặc giữa không trung
+    const gateGeo = new THREE.PlaneGeometry(2, 2);
+    this.gates = new FxPool(scene, () => { const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uTime: shared.uTime, uOpen: { value: 0 }, uSeed: { value: rand(50) }, uEye: { value: 0 } }, vertexShader: V,
+      fragmentShader: NOISE + /* glsl */`varying vec2 vUv; uniform float uTime, uOpen, uSeed, uEye; void main(){ vec2 p = vUv; float r = length(p), a = atan(p.y, p.x);
+        float sw = a + r * 2.6 - uTime * 1.1; float n = fbm(vec2(cos(sw), sin(sw)) * 1.6 + r * 2.2 + uSeed); float n2 = fbm(vec2(cos(a), sin(a)) * 3.2 + vec2(uSeed, uTime * .5));
+        float R = uOpen * (.70 + (n2 - .5) * .52); float in_ = smoothstep(R, R - .16, r); if (uOpen < .01 || in_ < .004) discard;
+        float fil = smoothstep(.55, .74, n) * smoothstep(.12, .8, r / max(R, .01)); float edge = smoothstep(.20, .0, abs(r - R + .10)) * (.4 + n2);
+        vec3 c = vec3(.004,.008,.018) + vec3(.04,.11,.18) * fil + vec3(.22,.50,.70) * edge * .55; gl_FragColor = vec4(c, in_ * .97); }` }); const m = new THREE.Mesh(gateGeo, mat); m.renderOrder = 1; return { mesh: m, mat }; });
+    // ---- vết vuốt: 4 đường lưỡi liềm song song
+    this.claws = new FxPool(scene, () => { const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 0 }, uN: { value: 4 }, uSeed: { value: 0 } }, vertexShader: V,
+      fragmentShader: NOISE + /* glsl */`varying vec2 vUv; uniform float uK, uN, uSeed; void main(){ float A = 0., E = 0.; vec2 p = vUv; for (float i = 0.; i < 5.; i++) { if (i >= uN) break; float o = (i - (uN - 1.) * .5) * .34; float len = 1. - abs(o) * .55; vec2 q = vec2(p.x / len, p.y - o - .34 * (1. - p.x * p.x) + .17 + (vnoise(vec2(p.x * 7., i * 9. + uSeed)) - .5) * .05);
+          float head = smoothstep(-.02, .10, uK * 2.6 - (q.x + 1.) * .5 - i * .05), tail = smoothstep(.0, .5, 1.35 + (q.x + 1.) * .5 - uK * 2.35); float w = .085 * (1. - q.x * q.x) * head * tail; if (abs(q.x) < 1. && w > .0025) { float d = abs(q.y); A = max(A, smoothstep(w, w * .55, d)); E = max(E, smoothstep(w * 1.9 + .012, w * .7, d) * step(.004, w)); } }
+          float a = max(A, E * .9); if (a < .01) discard; vec3 c = mix(vec3(.50,.95,1.35) * 1.5, vec3(.004,.008,.02), A); gl_FragColor = vec4(c, a); }` }); const m = new THREE.Mesh(gateGeo, mat); m.renderOrder = 9; return { mesh: m, mat }; });
+    // ---- ngôi sao va chạm kiểu anime
+    this.stars = new FxPool(scene, () => { const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uK: { value: 0 }, uSeed: { value: 0 }, uDark: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv * 2. - 1.; vec4 mv = modelViewMatrix * vec4(0., 0., 0., 1.); mv.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: NOISE + /* glsl */`varying vec2 vUv; uniform float uK, uSeed, uDark; void main(){ float r = length(vUv), a = atan(vUv.y, vUv.x); float s = vnoise(vec2(a * 4.5 + uSeed, uSeed)) * vnoise(vec2(a * 11. - uSeed, 3.)); float R = (.10 + 1.7 * s) * (1. - (1. - uK) * (1. - uK) * (1. - uK) + .15); float th = 1. - uK; float ray = smoothstep(R, R * .35, r) * smoothstep(uK * .9 - .12, uK * .9 + .05, r + th * .35); float core = smoothstep(.34 * th, .05, r) * th;
+        vec3 c = mix(vec3(.75,1.15,1.5) * 1.6, vec3(.004,.008,.02), clamp(uDark + smoothstep(.1,.45,r) * .85 * uDark, 0., 1.)); float al = clamp(ray + core, 0., 1.) * th * smoothstep(1., .72, r); if (al < .01) discard; gl_FragColor = vec4(c, al); }` }); const m = new THREE.Mesh(gateGeo, mat); m.renderOrder = 10; return { mesh: m, mat }; });
+    // ---- vương miện mực dựng đứng quanh điểm nện
+    const crown = new THREE.CylinderGeometry(1, .78, 1, 40, 6, true); crown.translate(0, .5, 0);
+    this.crowns = new FxPool(scene, () => { const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 0 }, uSeed: { value: 0 } }, vertexShader: NOISE + `varying vec2 vUv; uniform float uK, uSeed; void main(){ vUv = uv; vec3 p = position; float n = vnoise(vec2(uv.x * 18., uSeed)); p.y *= .35 + n * 1.1; p.xz *= 1. + p.y * .25; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+      fragmentShader: NOISE + /* glsl */`varying vec2 vUv; uniform float uK, uSeed; void main(){ float n = fbm(vec2(vUv.x * 22., vUv.y * 2.2 - uK * 1.6 + uSeed)); float a = smoothstep(uK * .9 + vUv.y * .55 - .05, uK * .9 + vUv.y * .55 + .14, n + .12) * (1. - uK); if (a < .01) discard; vec3 c = mix(vec3(.006,.012,.026), vec3(.35,.65,.85), smoothstep(.62,.78,n) * .7); gl_FragColor = vec4(c, a * .95); }` }); const m = new THREE.Mesh(crown, mat); m.renderOrder = 5; return { mesh: m, mat }; });
+    // ---- tia nhìn: dải luôn quay về camera, lõi sáng viền mực
+    const bg = new THREE.PlaneGeometry(2, 1, 1, 24); bg.translate(0, .5, 0);
+    this.beams = new FxPool(scene, () => { const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: shared.uTime, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uW: { value: .1 }, uK: { value: 0 }, uSeed: { value: rand(9) } }, vertexShader: NOISE + `varying vec2 vUv; uniform vec3 uA, uB; uniform float uW, uTime, uSeed; void main(){ float y = position.y; vec3 d = uB - uA, p = uA + d * y; vec3 s = normalize(cross(d, cameraPosition - p)); float w = uW * (.55 + .45 * smoothstep(0., .12, y)) * (1. + (vnoise(vec2(y * 7. - uTime * 9., uSeed)) - .5) * .7); p += s * position.x * w; p += s * (vnoise(vec2(y * 4. - uTime * 6., uSeed * 3.)) - .5) * .10 * sin(y * 3.14159); vUv = vec2(position.x, y); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `varying vec2 vUv; uniform float uK; void main(){ float x = abs(vUv.x); float core = smoothstep(.42, .10, x), ink = smoothstep(1., .62, x); vec3 c = mix(vec3(.004,.010,.022), vec3(.62,1.05,1.4) * 1.7, core); float a = ink * uK * smoothstep(0., .03, vUv.y); if (a < .01) discard; gl_FragColor = vec4(c, a); }` }); const m = new THREE.Mesh(bg, mat); m.renderOrder = 8; return { mesh: m, mat }; });
+    // ---- vòm tối của chiêu cuối
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, TAU, 0, Math.PI * .56), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, uniforms: { uTime: shared.uTime, uA: { value: 0 } }, vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: NOISE + `varying vec3 vP; uniform float uTime, uA; void main(){ float n = fbm3(vP * 3.2 + vec3(0., -uTime * .22, uTime * .05)); float f = smoothstep(.36, .66, n); float h = smoothstep(-.1, .9, vP.y); vec3 c = mix(vec3(.004,.009,.02), vec3(.035,.085,.13), f * .9); gl_FragColor = vec4(c, uA * mix(.98, .86, f) * smoothstep(-.12, .02, vP.y + n * .1)); }` })); this.dome.visible = false; this.dome.frustumCulled = false; this.dome.renderOrder = -2; scene.add(this.dome); this.domeTo = 0; this.domeA = 0;
+  }
+  /** Mở một cổng bóng. normal: hướng mặt cổng. Trả về đối tượng có close(). */
+  gate(pos, normal, r, o = {}) { const g = this.gates.get(); g.mesh.position.copy(pos); g.mesh.quaternion.setFromUnitVectors(_v.set(0, 0, 1), normal); g.r = r; g.ry = o.ry ?? 1; g.open = 0; g.to = 1; g.k = o.k ?? 9; g.follow = o.follow ?? null; g.life = o.life ?? 7; g.mat.uniforms.uSeed.value = rand(50); g.close = (k = 7) => { g.to = 0; g.k = k; }; return g; }
+  claw(pos, quat, size, o = {}) { const c = this.claws.get(); c.mesh.position.copy(pos); c.mesh.quaternion.copy(quat); c.mesh.scale.set(size * (o.flip ? -1 : 1), size, size); c.dur = o.dur ?? .34; c.mat.uniforms.uSeed.value = rand(99); c.mat.uniforms.uN.value = o.n ?? 4; return c; }
+  star(pos, size, o = {}) { const s = this.stars.get(); s.mesh.position.copy(pos); s.mesh.scale.setScalar(size); s.dur = o.dur ?? .26; s.mat.uniforms.uSeed.value = rand(99); s.mat.uniforms.uDark.value = o.dark ?? 0; return s; }
+  crown(pos, r, h, o = {}) { const c = this.crowns.get(); c.mesh.position.copy(pos); c.mesh.rotation.y = rand(TAU); c.r = r; c.h = h; c.dur = o.dur ?? .7; c.mat.uniforms.uSeed.value = rand(99); return c; }
+  beam(w = .1) { const b = this.beams.get(); b.a = b.mat.uniforms.uA.value; b.b = b.mat.uniforms.uB.value; b.mat.uniforms.uW.value = w; b.k = 0; b.to = 1; b.end = () => { b.to = 0; }; return b; }
+  setDome(pos, r) { this.dome.position.copy(pos); this.dome.scale.setScalar(r); this.domeTo = 1; }
+  closeDome() { this.domeTo = 0; }
+  /** Gói va chạm chung: sao + khói + tàn sáng. */
+  hit(pos, power = 1, o = {}) { this.star(pos, .8 + power * .75, { dark: o.dark ?? (power > 1.2 ? .8 : .25), dur: .2 + power * .06 }); this.smoke.burst(pos, 5 + power * 7 | 0, { speed: 2.4 + power * 1.6, s0: .22, s1: .75 + power * .35, life: .6 }); this.sparks.burst(pos, 6 + power * 8 | 0, { speed: 4 + power * 2.5, s: .035, life: .42 }); }
+  slam(pos, r, o = {}) { this.crown(pos, r, r * .75, { dur: .75 }); this.smoke.burst(_v.copy(pos).setY(pos.y + .1), 16 + r * 7 | 0, { speed: r * 3.4, vyk: .3, s0: .4, s1: 1.5, life: 1.0, r: r * .4, pale: .14 }); this.sparks.burst(pos, 18, { speed: 7, s: .045, life: .6 }); }
+  update(dt) {
+    this.gates.update(dt, (g) => { g.life -= dt; if (g.life <= 0 && g.to) g.close(); g.open = damp(g.open, g.to, g.k, dt); g.mat.uniforms.uOpen.value = g.open; if (g.follow) g.mesh.position.set(g.follow.x, g.mesh.position.y, g.follow.z); g.mesh.scale.set(g.r, g.r * g.ry, g.r); return g.to === 0 && g.open < .02; });
+    this.claws.update(dt, (c) => { const k = c.t / c.dur; c.mat.uniforms.uK.value = Math.min(1, k); return k >= 1; });
+    this.beams.update(dt, (b) => { b.k = damp(b.k, b.to, b.to ? 20 : 14, dt); b.mat.uniforms.uK.value = b.k; return b.to === 0 && b.k < .02; });
+    this.stars.update(dt, (s) => { const k = s.t / s.dur; s.mat.uniforms.uK.value = Math.min(1, k); return k >= 1; });
+    this.crowns.update(dt, (c) => { const k = c.t / c.dur; const e = 1 - (1 - k) ** 3; c.mat.uniforms.uK.value = Math.min(1, k); c.mesh.scale.set(c.r * (.35 + e * .75), c.h * Math.sin(Math.min(1, k * 1.15 + .15) * Math.PI) ** .6 + .01, c.r * (.35 + e * .75)); return k >= 1; });
+    this.domeA = damp(this.domeA, this.domeTo, this.domeTo ? 5 : 3.2, dt); this.dome.visible = this.domeA > .01; this.dome.material.uniforms.uA.value = this.domeA;
+  }
+}

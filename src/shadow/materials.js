@@ -1,0 +1,109 @@
+// "Chất bóng tối": đen chàm, vệt cọ, viền sáng xanh nhạt và mép tan thành khói như quái trong tranh.
+import * as THREE from 'three';
+import { NOISE } from '../core/glsl.js';
+
+export const shared = { uTime: { value: 0 }, uSky: { value: new THREE.Vector3(.25, .8, -.55).normalize() } };
+
+const FRAG = NOISE + /* glsl */`
+uniform float uTime, uDissolve, uSmoky, uFlash, uFade, uScale, uRimGain; uniform vec3 uInk, uRim, uSky;
+varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
+#include <common>
+#include <fog_pars_fragment>
+float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y * 2., 4.); return fract((a * 4. + mod(q.x * 3. + q.y, 4.)) / 16. + .03); }
+void main(){
+  vec3 N = normalize(vN), V = normalize(vV); if (!gl_FrontFacing) N = -N;
+  float ndv = clamp(dot(N, V), 0., 1.), f = 1. - ndv;
+  vec3 q = vP * uScale;
+  float body = fbm3(q * 1.7 + vec3(0., -uTime * .10, 0.));
+  float wisps = fbm3(q * vec3(5.5, 2.4, 5.5) + vec3(uTime * .07, -uTime * .45, 0.));
+  float near = clamp((length(vV) - .55) / 1.15, 0., 1.) * uFade;      // mờ dần khi sát ống kính để không che khung hình
+  if (near < .999 && near <= bayer(gl_FragCoord.xy)) discard;
+  float cut = max(uDissolve, vDis) * 1.25 - .12; if (wisps * .72 + body * .42 < cut) discard;
+  float burn = smoothstep(cut + .16, cut, wisps * .72 + body * .42) * step(.001, uDissolve) * (1. - step(uDissolve, vDis));
+  if (uSmoky > .001 && smoothstep(.34, 1., f) * uSmoky > wisps + .16) discard;
+  // vệt cọ dọc theo khối
+  float brush = vnoise(vec2(q.x * 9. + q.z * 7., q.y * 1.6 + body * 2.)) * .55 + vnoise(vec2(q.x * 23. - q.z * 19., q.y * 3.1)) * .45;
+  float sky = pow(clamp(dot(N, uSky) * .5 + .5, 0., 1.), 3.);
+  vec3 c = uInk * (.55 + brush * .9);
+  c += vec3(.018, .050, .086) * sky * (.35 + brush * 1.5) * (1. - .55 * body);
+  c += vec3(.030, .075, .115) * smoothstep(.62, .80, brush) * sky * .8;
+  c *= mix(.45, 1., vAO);
+  // móng tay xanh xám, sáng hơn da như trong tranh
+  float nail = smoothstep(.35, .75, vNail); c = mix(c, vec3(.030, .066, .094) * (.55 + brush * .8 + sky * .9), nail); c *= 1. - .75 * smoothstep(.02, .3, vNail) * (1. - nail);
+  float line = smoothstep(.70, .97, f) * (.30 + wisps * 1.1);
+  c += uRim * line * uRimGain;
+  c += vec3(.55, 1.05, 1.45) * burn * .9;
+  c = mix(c, vec3(.75, .95, 1.1), uFlash);
+  gl_FragColor = vec4(c, 1.);
+  #include <fog_fragment>
+}`;
+
+const VERT = NOISE + /* glsl */`
+uniform float uTime, uWobble, uScale, uSway, uTail; varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
+#ifdef USE_AO_ATTR
+attribute vec4 color;
+#endif
+#include <common>
+#include <skinning_pars_vertex>
+#include <fog_pars_vertex>
+void main(){
+  #include <beginnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <begin_vertex>
+  vP = position;
+  float w = fbm3(position * uScale * 1.4 + vec3(0., uTime * .35, uTime * .12)) - .5;
+  transformed += objectNormal * w * uWobble;
+  #ifdef USE_AO_ATTR
+  transformed.y += color.b * uTail * 1.05; transformed.xz *= 1. - color.b * uTail * .75;
+  float lg = color.b * uSway; transformed.x += sin(uTime * 2.6 + position.y * 3.4 + position.x * 5.) * .20 * lg; transformed.z += cos(uTime * 2.1 + position.y * 2.9 + position.x * 7.) * .22 * lg;
+  #endif
+  #include <skinning_vertex>
+  vN = normalize(normalMatrix * objectNormal);
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vV = -mvPosition.xyz; vW = (modelMatrix * vec4(transformed, 1.)).xyz;
+  vAO = 1.; vNail = 0.; vDis = 0.;
+  #ifdef USE_AO_ATTR
+  vAO = color.r; vNail = color.g;
+  #endif
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+
+// Cánh tay là một ống uốn theo đường Bezier từ chỗ neo (thân quái, tường, bóng địch...) tới cổ tay.
+const ARM_VERT = NOISE + /* glsl */`
+uniform float uTime, uR0, uR1, uSeed, uLen; uniform vec3 uP0, uP1, uP2, uP3, uUp;
+varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
+#include <common>
+#include <fog_pars_vertex>
+void main(){
+  float t = position.z, s = 1. - t;
+  vec3 c = uP0*(s*s*s) + uP1*(3.*s*s*t) + uP2*(3.*s*t*t) + uP3*(t*t*t);
+  vec3 T = normalize((uP1-uP0)*(3.*s*s) + (uP2-uP1)*(6.*s*t) + (uP3-uP2)*(3.*t*t) + vec3(1e-5));
+  vec3 X = cross(uUp, T); X = length(X) < .05 ? normalize(cross(vec3(.3,.1,1.), T)) : normalize(X); vec3 Y = cross(T, X);
+  float L = t * uLen; float n = vnoise(vec2(L * 1.6 + uSeed, uTime * .35 + uSeed)) - .5, n2 = vnoise(vec2(L * 4.7 - uSeed, uTime * .6)) - .5;
+  float r = mix(uR0, uR1, 1. - pow(s, 1.5)) * (1. + (.34 * n + .16 * n2) * smoothstep(1., .82, t) + .16 * sin(t * 3.14159));
+  vec2 e = vec2(1.12, .90); vec3 o = X * position.x * e.x + Y * position.y * e.y;
+  vec3 p = c + o * r; p += (X * sin(uTime * 1.9 + L * 1.7 + uSeed) + Y * cos(uTime * 1.5 + L * 1.3)) * uR1 * .22 * sin(t * 3.14159);
+  vec3 nn = normalize(X * position.x * e.y + Y * position.y * e.x);
+  vP = vec3(position.x * .32, L * .55, position.y * .32) + uSeed; vAO = 1.; vNail = 0.; vDis = smoothstep(.16, 0., t) * .85;
+  vN = normalize(mat3(viewMatrix) * nn); vec4 mvPosition = viewMatrix * vec4(p, 1.); vV = -mvPosition.xyz; vW = p; gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+export function armMaterial(o = {}) {
+  const m = shadowMaterial(o); m.vertexShader = ARM_VERT;
+  Object.assign(m.uniforms, { uP0: { value: new THREE.Vector3() }, uP1: { value: new THREE.Vector3() }, uP2: { value: new THREE.Vector3() }, uP3: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uR0: { value: .5 }, uR1: { value: .22 }, uSeed: { value: Math.random() * 50 }, uLen: { value: 3 } });
+  return m;
+}
+
+export function shadowMaterial(o = {}) {
+  const m = new THREE.ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FRAG, fog: true, side: o.side ?? THREE.FrontSide,
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: shared.uTime, uSky: shared.uSky,
+      uDissolve: { value: o.dissolve ?? 0 }, uSmoky: { value: o.smoky ?? 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uWobble: { value: o.wobble ?? 0 }, uSway: { value: o.sway ?? 0 }, uTail: { value: 0 }, uScale: { value: o.scale ?? 1 }, uRimGain: { value: o.rim ?? .55 },
+      uInk: { value: new THREE.Color(o.ink ?? 0x000000).setRGB(...(o.inkRGB ?? [.0075, .0125, .024])) }, uRim: { value: new THREE.Color().setRGB(...(o.rimRGB ?? [.42, .70, .86])) },
+    },
+  });
+  if (o.ao) m.defines = { USE_AO_ATTR: 1 };
+  return m;
+}

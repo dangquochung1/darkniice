@@ -1,0 +1,73 @@
+// Điểm vào: tải tài nguyên, ghép các hệ thống và chạy vòng lặp.
+import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
+import { Renderer } from './core/renderer.js';
+import { Input } from './core/input.js';
+import { CameraRig } from './core/camera.js';
+import { AudioSys } from './core/audio.js';
+import { Scripts, damp, clamp, rand, TAU } from './core/util.js';
+import { World, ARENA_R } from './world/world.js';
+import { Smoke, Sparks } from './shadow/particles.js';
+import { EyeField } from './shadow/eyes.js';
+import { HandSystem } from './shadow/hand.js';
+import { Demon } from './shadow/demon.js';
+import { Fx } from './shadow/fx.js';
+import { shared } from './shadow/materials.js';
+import { Dummies } from './dummy/scarecrow.js';
+import { Hero, Decoy } from './hero/hero.js';
+import { Skills } from './hero/skills.js';
+import { Tableau } from './title.js';
+import { Hud } from './ui/hud.js';
+
+const $ = (s) => document.querySelector(s), ui = $('#ui'), go = $('#go');
+const FILES = { hero: 'assets/models/hero.glb', mask: 'assets/models/mask.glb', hand: 'assets/models/hand.glb', hand_lo: 'assets/models/hand_lo.glb', demon: 'assets/models/demon.glb', sky: 'assets/tex/sky.webp', stone: 'assets/tex/stone.webp', heroTex: 'assets/tex/hero.webp', lidsTex: 'assets/tex/lids.webp' };
+
+async function load(onProgress) {
+  const gl = new GLTFLoader(), tl = new THREE.TextureLoader(), out = {}, keys = Object.keys(FILES), got = {}, weight = { hero: 8, mask: 2, hand: 1, hand_lo: 1, demon: 1, sky: 1, stone: 1, heroTex: 6, lidsTex: 1 }; const total = keys.reduce((a, k) => a + weight[k], 0); const tick = () => onProgress(keys.reduce((a, k) => a + weight[k] * (got[k] || 0), 0) / total);
+  await Promise.all(keys.map(async (k) => { const u = FILES[k]; if (u.endsWith('.glb')) out[k] = await gl.loadAsync(u, (e) => { if (e.total) { got[k] = Math.min(.98, e.loaded / e.total); tick(); } }); else { const t = await tl.loadAsync(u); t.colorSpace = THREE.SRGBColorSpace; if (k.endsWith('Tex')) t.flipY = false; out[k] = t; } got[k] = 1; tick(); })); return out;
+}
+
+async function main() {
+  const A = await load((p) => { $('#load i').style.transform = `scaleX(${p.toFixed(3)})`; });
+  const renderer = new Renderer($('#view')), scene = new THREE.Scene(), g = { scene, renderer, state: 'title', time: 0, freeze: 0, darkTo: 0, _flash: 0, _impact: 0 }; window.__game = g;
+  g.world = new World(scene, { pano: A.sky, stone: A.stone }); g.world.gloomTo = 0; g.smoke = new Smoke(scene, 1100); g.sparks = new Sparks(scene, 520); g.eyes = new EyeField(scene); g.hands = new HandSystem(scene, A.hand.scene, A.hand_lo.scene, g.smoke); g.demon = new Demon(scene, A.demon.scene, g.hands, g.eyes, g.smoke); g.fx = new Fx(scene, g.smoke, g.sparks); g.dummies = new Dummies(scene, g.eyes); g.scripts = new Scripts(); g.input = new Input($('#view')); g.rig = new CameraRig(g.world); g.audio = new AudioSys(); g.hero = new Hero(scene, A.hero, A.mask, { hero: A.heroTex, lids: A.lidsTex }); g.decoy = new Decoy(scene, g.hero, g.eyes); g.skills = new Skills(g); g.tableau = new Tableau(g); g.hud = new Hud(g, ui);
+  const { hero, input, rig, audio, hud, dummies, tableau, skills, demon, world } = g; renderer.onResize = () => rig.resize(renderer.aspect); rig.resize(renderer.aspect);
+  g.flash = (a) => { g._flash = Math.max(g._flash, a); }; g.impact = (d) => { g._impact = Math.max(g._impact, d); };
+  g.axis = () => { if (g.state !== 'play') return { x: 0, z: 0, any: false }; const a = input.axis(), s = Math.sin(rig.yaw), c = Math.cos(rig.yaw); return { x: c * a.x - s * a.y, z: -s * a.x - c * a.y, any: a.any }; };
+  // những con mắt mở trên trời khi quái nhập xác
+  let skyEyes = []; g.sky = (on) => { if (on && !skyEyes.length) skyEyes = Array.from({ length: 11 }, (_, i) => { const a = i / 11 * TAU + rand(-.2, .2), e = rand(.09, .40), R = 74; const x = g.eyes.add({ pos: new THREE.Vector3(Math.sin(a) * Math.cos(e) * R, Math.sin(e) * R + 3, Math.cos(a) * Math.cos(e) * R), r: rand(3.2, 7.5), open: 1, glow: .35, speed: rand(1.2, 3.4), halo: .8 }); x.blink = rand(2, 9); return x; }); else if (!on) { skyEyes.forEach((e) => g.eyes.remove(e)); skyEyes = []; } };
+  dummies.onHit = (d, n, o) => hud.damage(d, n, o); dummies.onLand = (d) => { g.smoke.burst(d.pos, 5, { speed: 2, s1: .7, vyk: .2, pale: .5 }); audio.play('plop'); };
+  hero.onStep = (s, k) => { audio.play('step', k); if (k > .7) { const p = hero.bonePos('foot' + s, _v); g.smoke.puff(p.x, p.y, p.z, { s0: .08, s1: .34, a: .22, life: .4, light: .7, vy: .2 }); } }; hero.onLand = () => { audio.play('plop'); g.smoke.burst(hero.pos, 6, { speed: 1.8, s1: .5, vyk: .1, pale: .6, a: .35 }); };
+
+  // ---------------------------------------------------------------- màn mở đầu
+  const enterTitle = () => { g.state = 'title'; hero.teleport(_v.set(0, 0, 0), 0); hero.stopClip(); hero.vel.set(0, 0, 0); g.decoy.end(); tableau.exit(30); tableau.enter({ yaw: 0, snap: true, fast: true }); const wide = () => clamp((renderer.aspect - .8) / .9); rig.play((t, o) => tableau.shot(o, Math.sin(t * .16) * .25 + .25, -.60 * wide()), 0, 1.5); rig.shotW = 1; rig.yaw = 0; rig.pitch = .24; ui.classList.add('title'); };
+  let begun = false; const begin = () => { if (begun || go.disabled) return; begun = true; audio.start(); audio.play('ult'); g.state = 'play'; tableau.exit(5); rig.stop(); ui.classList.remove('title'); g.flash(.25); setTimeout(() => { if (!dummies.list.length) dummies.formation('pack', 5, hero.pos, Math.PI); }, 500); $('#view').focus?.(); };
+  enterTitle(); ui.classList.add('ready'); go.disabled = false; go.textContent = 'Bấm phím bất kỳ để bắt đầu'; go.addEventListener('click', begin);
+
+  // ---------------------------------------------------------------- ảnh chờ khi đứng yên
+  let afk = 0, idle = false; const helpEl = $('#help');
+  const startIdle = () => { if (idle || g.state !== 'play') return; const fits = (y) => { const F = _v.set(Math.sin(y), 0, Math.cos(y)), cx = hero.pos.x + F.x * 4, cz = hero.pos.z + F.z * 4; if (Math.hypot(cx, cz) > 12.6) return false; return !dummies.list.some((d) => { const dx = d.pos.x - hero.pos.x, dz = d.pos.z - hero.pos.z, f = dx * F.x + dz * F.z, l = Math.abs(dx * F.z - dz * F.x); return f > -.6 && f < 4.6 && l < .55 + f * .38; }); }; const yaw = [0, .35, -.35, .7, -.7, 1.1, -1.1, 1.6, -1.6, 2.3, -2.3, Math.PI].find(fits); if (yaw === undefined) { afk = 1; return; } idle = true; hero.wantYaw = yaw; g.skills.fight = 0; tableau.enter({ yaw }); rig.play((t, o) => tableau.shot(o, Math.sin(t * .14) * .25 + .2, 0), 2.6, .9); ui.classList.add('idle'); };
+  const stopIdle = () => { afk = 0; if (!idle) return; idle = false; tableau.exit(7); rig.stop(); ui.classList.remove('idle'); }; g.startIdle = startIdle; g.stopIdle = stopIdle;
+
+  // ---------------------------------------------------------------- bù nhìn
+  const act = { add() { const F = hero.forward(_v), n = dummies.list.length; for (let i = 0; i < 14; i++) { const a = i ? rand(-1.3, 1.3) : 0, r = 3 + i * .3, s = Math.sin(hero.yaw + a), c = Math.cos(hero.yaw + a), x = hero.pos.x + s * r, z = hero.pos.z + c * r; if (Math.hypot(x, z) < ARENA_R - 3.4 && !dummies.list.some((d) => Math.hypot(d.home.x - x, d.home.z - z) < .95)) { dummies.add(x, z); break; } } if (dummies.list.length === n) hud.toast(n >= 24 ? 'Đã đủ 24 con, sân không chứa thêm được' : 'Chỗ này chật quá, đi ra chỗ khác rồi thêm'); void F; }, del() { let b = null, bd = 1e9; for (const d of dummies.list) { const q = d.pos.distanceTo(hero.pos); if (q < bd) { bd = q; b = d; } } if (b) { g.smoke.burst(b.chest, 14, { speed: 3, s1: 1, pale: .4 }); dummies.remove(b); } }, clear() { for (const d of dummies.list) g.smoke.burst(d.chest, 8, { speed: 3, s1: 1, pale: .4 }); dummies.clear(); }, one() { dummies.formation('one', 1, hero.pos, hero.yaw); }, line() { dummies.formation('line', 6, hero.pos, hero.yaw); }, ring() { dummies.formation('ring', 8, hero.pos, hero.yaw); }, pack() { dummies.formation('pack', 7, hero.pos, hero.yaw); }, zero() { dummies.total = 0; dummies.list.forEach((d) => { d.dmg = 0; }); hud.dps.length = 0; }, help() { helpEl.open ? helpEl.close() : helpEl.showModal(); }, close() { helpEl.close(); }, photo() { idle ? stopIdle() : startIdle(); }, mute() { $('#mute').textContent = audio.toggle() ? 'Tắt tiếng' : 'Bật tiếng'; } }; g.act = act;
+  $('#mute').textContent = audio.on ? 'Tắt tiếng' : 'Bật tiếng'; ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b) return; audio.start(); audio.play('ui'); afk = 0; act[b.dataset.a]?.(); b.blur(); }); $('#mv').addEventListener('change', (e) => { dummies.moving = e.target.checked; e.target.blur(); });
+  const KEY = { KeyB: 'add', KeyN: 'del', Tab: 'help', KeyT: 'photo', KeyM: 'mute' }; input.onKey = (c) => { if (g.state === 'title') { if (!/^(F\d+|Tab|Alt|Meta|Control|Shift)/.test(c)) { begin(); input.buf.clear(); } return; } if (c !== 'KeyT' && c !== 'KeyM') stopIdle(); if (KEY[c]) act[KEY[c]](); };
+  const ray = new THREE.Raycaster(), pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), nd = new THREE.Vector2(); input.onClick = (e) => { if (g.state === 'title') { begin(); return; } stopIdle(); if (g.skills.ulting) return; nd.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(nd, rig.cam); const p = ray.ray.intersectPlane(pl, new THREE.Vector3()); if (p && Math.hypot(p.x, p.z) < ARENA_R - 3 && !dummies.add(p.x, p.z)) hud.toast('Đã đủ 24 con, sân không chứa thêm được'); };
+  addEventListener('pointermove', (e) => { tableau.parallax.tx = e.clientX / innerWidth * 2 - 1; tableau.parallax.ty = 1 - e.clientY / innerHeight * 2; });
+
+  // ---------------------------------------------------------------- vòng lặp
+  const step = (raw) => {
+    const real = clamp(raw, 0, 1 / 20); let dt = real; if (g.freeze > 0) { g.freeze -= real; dt = real * .05; } if (helpEl.open) dt = 0; g.time += dt; shared.uTime.value += dt; const ax = g.axis();
+    if (g.state === 'play' && !idle) { const active = ax.any || input.down.size || Math.abs(input.drag.x) + Math.abs(input.drag.y) > 0 || skills.ulting || skills.possess > 0 || skills.fight > 0 || !hero.grounded || helpEl.open; afk = active ? 0 : afk + real; if (afk > 5) startIdle(); } if (idle && (ax.any || Math.abs(input.drag.x) + Math.abs(input.drag.y) > 3)) stopIdle();
+    if (dt > 0) {
+      skills.update(dt); hero.move(dt, ax, g.state === 'play' && !skills.ulting && !idle); g.scripts.update(dt); tableau.update(dt); hero.animate(dt); g.decoy.update(dt); demon.update(dt, hero, rig.cam, tableau.on ? rig.cam.position : (dummies.target(hero.pos, hero.yaw, 12)?.chest ?? rig.cam.position)); demon.updateImps(dt); g.hands.update(dt); dummies.update(dt, hero); g.fx.update(dt);
+    }
+    rig.update(real, g.state === 'play' && !idle ? input : null, hero); g.eyes.update(dt, rig.cam, rig.cam.position); g.smoke.update(dt); g.sparks.update(dt); world.gloom.value = damp(world.gloom.value, world.gloomTo, 2.4, dt); world.update(dt, hero.pos); demonUniform();
+    const P = world.push.value; P[0].set(hero.pos.x, 0, hero.pos.z, .75); for (let i = 1; i < 6; i++) { const h = g.hands.all[i - 1]; if (h && h.busy && h.pos.y < 1.6) P[i].set(h.pos.x, 0, h.pos.z, 1.1 * h.scale + .4); else P[i].set(0, -99, 0, 0); }
+    const f = renderer.fx; g._flash = damp(g._flash, 0, 9, real); g._impact = Math.max(0, g._impact - real); f.flash = g._flash * .55; f.impact = g._impact > 0 ? 1 : damp(f.impact, 0, 22, real); f.dark = damp(f.dark, g.darkTo, 3, real); f.fade = damp(f.fade, 0, 2.2, real); f.aberr = damp(f.aberr, g._impact > 0 ? .035 : 0, 14, real); hud.update(real, rig.cam); input.endFrame(); renderer.render(scene, rig.cam, g.time);
+  };
+  const demonUniform = () => {}; g.step = step; let last = performance.now(); g.auto = true; const loop = (now) => { const raw = Math.max(0, (now - last) / 1000); last = now; if (g.auto) { step(raw); renderer.adapt(raw); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); window.__ready = true;
+}
+const _v = new THREE.Vector3();
+main().catch((e) => { console.error(e); go.textContent = 'Không tải được game'; const p = document.createElement('p'); p.className = 'lead'; p.textContent = location.protocol === 'file:' ? 'Trình duyệt chặn mở trực tiếp từ ổ đĩa. Hãy chạy qua máy chủ web, xem README.' : 'Hãy tải lại trang. Nếu vẫn lỗi, bật tăng tốc phần cứng (WebGL2) trong trình duyệt.'; $('#start').append(p); });
