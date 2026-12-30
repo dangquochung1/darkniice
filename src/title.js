@@ -1,5 +1,6 @@
 // "Ảnh chờ": dựng lại bố cục ảnh 1 bằng 3D quanh cô bé. Dùng cho màn mở đầu, lúc đứng yên và cú cắt cảnh của chiêu O.
 import * as THREE from 'three';
+import { FxMaterial } from './core/grade.js';
 import { damp, lerp, noise1, clamp, rand } from './core/util.js';
 import { shadowMaterial, shared } from './shadow/materials.js';
 
@@ -42,7 +43,7 @@ function foreGrass() {
     A.set([x, z, h, rand(-.95, .25) * (right ? 1 : .6)], i * 4); B.set([rand(.006, .013), Math.random() * 40, rand(-.3, .3), Math.random()], i * 4);
   }
   g.setAttribute('aA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('aB', new THREE.InstancedBufferAttribute(B, 4)); g.instanceCount = N;
-  const m = new THREE.ShaderMaterial({
+  const m = new FxMaterial({
     side: THREE.DoubleSide, uniforms: { uTime: shared.uTime, uGrow: { value: 0 } },
     vertexShader: /* glsl */`attribute vec4 aA, aB; uniform float uTime, uGrow; varying float vT, vR; void main(){ float t = position.y, h = aA.z * uGrow; vT = t; vR = aB.w; float w = sin(uTime * 1.3 + aB.y + aA.x * 2.) * .10 + sin(uTime * 2.9 + aB.y * 2.) * .03; vec3 p = vec3(aA.x, 0., aA.y); p.y += h * (t - .22 * t * t * abs(aA.w)); p.x += h * (aA.w + w) * t * t * .75; p.z += h * aB.z * t * t; p.x += position.x * aB.x * (1. - t * .92) * (.6 + uGrow * .4); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
     fragmentShader: /* glsl */`varying float vT, vR; void main(){ gl_FragColor = vec4(mix(vec3(.006,.011,.020), vec3(.020,.045,.066), vT * vT * vR), 1.); }`,

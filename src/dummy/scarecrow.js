@@ -37,7 +37,7 @@ export class Dummies {
     this.scene = scene; this.eyes = eyes; this.list = []; this.moving = false; this.total = 0; this.onHit = null; this.time = 0;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     // mờ dần khi sát ống kính, để camera có lùi vào giữa đám bù nhìn cũng không bị che
-    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `float nd = clamp((length(vViewPosition) - 1.0) / 1.9, 0., 1.); if (nd < .999) { vec2 bq = mod(floor(gl_FragCoord.xy), 4.); float ba = mod(bq.x + bq.y * 2., 4.); if (nd <= fract((ba * 4. + mod(bq.x * 3. + bq.y, 4.)) / 16. + .03)) discard; }\n#include <map_fragment>`); };
+    mat.alphaToCoverage = true; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = clamp((length(vViewPosition) - 1.0) / 1.9, 0., 1.); if (gl_FragColor.a < .02) discard;`); };
     this.im = new THREE.InstancedMesh(buildScarecrow(), mat, MAX); this.im.castShadow = this.im.receiveShadow = true; this.im.frustumCulled = false; this.im.count = 0; for (let i = 0; i < MAX; i++) this.im.setColorAt(i, _c.setRGB(1, 1, 1)); scene.add(this.im);
   }
   add(x, z) {

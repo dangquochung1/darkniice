@@ -1,5 +1,9 @@
-"""Bàn tay cô bé (tay trái, ngón +Z, mu tay +Y, ngón cái -X) tạc bằng SDF. Trả về đỉnh, mặt, trọng số, khớp. Đơn vị mô hình, nhân SCALE ra mét."""
+"""Bàn tay cô bé (tay trái, ngón +Z, mu tay +Y, ngón cái -X) tạc bằng SDF. Đơn vị mô hình, nhân SCALE ra mét."""
 import numpy as np
+
+import joints as R
+from core import Mesh
+
 SCALE = .0530
 V = lambda *a: np.array(a, float)
 def chain(name, base, d, lens, rad, curl):
@@ -30,7 +34,7 @@ def sdf(P):
         d = smin(d, f, .06 if nm != 'thumb' else .10)
         if nm != 'thumb': k = segs[0][2]; d = smin(d, ellip(P, k + V(0, .015, -.02), V(.095, .075, .13)), .06)
     return d
-def build(tris=2600, h=.021):
+def sculpt(tris=2600, h=.021):
     from skimage.measure import marching_cubes; import fast_simplification as fs
     lo, hi = V(-1.15, -.42, -2.2), V(.85, .36, 2.45); n = np.ceil((hi - lo) / h).astype(int); xs = [lo[i] + np.arange(n[i]) * h for i in range(3)]; YZ = np.stack(np.meshgrid(xs[1], xs[2], indexing='ij'), -1); vol = np.empty(n, np.float32)
     for i, x in enumerate(xs[0]): vol[i] = sdf(np.concatenate([np.full(YZ.shape[:2] + (1,), x), YZ], -1))
@@ -42,7 +46,7 @@ def build(tris=2600, h=.021):
     for i, k in enumerate(order):
         a0, b0 = F[k][0][2], F[k][0][3]; d0 = (b0 - a0) / np.linalg.norm(b0 - a0); root = sm(((v - a0) @ d0 + .07) / .20); d1 = F[k][1][3] - F[k][1][2]; d1 /= np.linalg.norm(d1); near = np.maximum(sm(1 - (dist[i] - .05) / .12), sm(((v - F[k][1][2]) @ d1) / .1)); inf = root * near * (own == i); bend = sm(((v - b0) @ d1 + .06) / .12); W[k + '1'] = inf * (1 - bend); W[k + '2'] = inf * bend; tot += inf
     zf = sm((-.02 - v[:, 2]) / .40); W['hand'] = (1 - tot) * (1 - zf); W['fore'] = (1 - tot) * zf
-    # tông da: đầu ngón và khớp hơi hồng, kẽ tay tối hơn
+    # độ hồng ở khớp và đầu ngón, bóng ở kẽ tay
     N = np.zeros_like(v); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
     for i in range(3): np.add.at(N, f[:, i], fn)
     N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; ao = np.ones(len(v))
@@ -51,7 +55,39 @@ def build(tris=2600, h=.021):
     for k in order:
         for s in F[k]: pink = np.maximum(pink, .55 * np.exp(-(np.linalg.norm(v - s[2] - V(0, .05, 0), axis=1) / .10) ** 2))
         pink = np.maximum(pink, np.exp(-(np.linalg.norm(v - F[k][-1][3], axis=1) / .15) ** 2))
-    col = V(.985, .900, .870) * (1 - .55 * pink[:, None]) + V(.960, .745, .715) * .55 * pink[:, None]; col = col * (V(.80, .66, .68) + (1 - V(.80, .66, .68)) * np.clip(ao, 0, 1)[:, None]); joints = {k: (F[k][0][2], F[k][0][3], F[k][-1][3]) for k in order}
-    return v, f, W, col, joints
-if __name__ == '__main__':
-    v, f, W, col, J = build(); print(len(v), len(f), sum(W.values()).min(), sum(W.values()).max(), v.min(0), v.max(0)); np.savez('/tmp/claude-0/s/233011492689/scratchpad/work/girl_hand_test.npz', v=v, f=f)
+    return v, f, W, np.clip(pink, 0, 1), np.clip(ao, 0, 1)
+
+
+def frame(sg):
+    """Cột: trục X, Y, Z của mô hình bàn tay trong không gian nhân vật."""
+    J = R.J
+    d = (J['hand'] - J['fore']) * [sg, 1, 1]; d /= np.linalg.norm(d); d = d * [1, .75, 1]; d /= np.linalg.norm(d)
+    pn = np.cross(d, V(0, 0, 1)) * sg; pn /= np.linalg.norm(pn); y = -pn; x = np.cross(y, d) if sg > 0 else np.cross(d, y)
+    return np.stack([x, y, d], 1)
+
+
+def _place(p, sg):
+    return np.asarray(p, float) * SCALE @ frame(sg).T + R.J['hand'] * [sg, 1, 1]
+
+
+def joints(sg):
+    out = {}
+    for f, segs in F.items():
+        out[f + '1'], out[f + '2'] = _place(segs[0][2], sg), _place(segs[0][3], sg)
+    return out
+
+
+def build():
+    """Hai bàn tay, UV trỏ vào dải màu da trong paint.HAND_CELL (u: độ hồng, v: bóng kẽ)."""
+    import paint
+    v, f, W, pink, ao = sculpt()
+    (x0, y0), (x1, y1) = paint.HAND_CELL
+    out = []
+    for s, sg in R.SIDES:
+        m = Mesh('skin', _place(v, sg), f if sg > 0 else f[:, ::-1], np.stack([x0 + (x1 - x0) * pink * .9, y0 + (y1 - y0) * (1 - ao) * .8], 1))
+        t = np.maximum(sum(W.values()), 1e-9)
+        m.W = {k + s: w / t for k, w in W.items()}
+        m.calc_normals()
+        m.data(ao=.35 + .65 * ao)
+        out.append(m)
+    return out

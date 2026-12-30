@@ -6,7 +6,7 @@ const _t = new THREE.Vector3(), _p = new THREE.Vector3(), _d = new THREE.Vector3
 export class CameraRig {
   constructor(world) {
     this.cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .08, 700); this.world = world;
-    this.yaw = 0; this.pitch = .25; this.dist = 5.7; this.wantDist = 5.7; this.target = new THREE.Vector3(0, 1.2, 0); this.shake = 0; this.kick = 0; this.idle = 0;
+    this.yaw = 0; this.pitch = .25; this.dist = 4.9; this.wantDist = 4.9; this.target = new THREE.Vector3(0, 1.2, 0); this.shake = 0; this.kick = 0; this.idle = 0;
     this.pos = new THREE.Vector3(0, 3, 8); this.fov = 42; this.shot = null; this.shotW = 0; this.time = 0; this.userTurn = 0;
   }
   resize(a) { this.cam.aspect = a; this.cam.updateProjectionMatrix(); }
@@ -19,7 +19,7 @@ export class CameraRig {
     this.time += dt; const free = !this.shot || this.shot.ending;
     if (input && free) {
       if (Math.abs(input.drag.x) + Math.abs(input.drag.y) > 0) this.userTurn = 2.2;
-      this.yaw -= input.drag.x * .0052; this.pitch = clamp(this.pitch + input.drag.y * .0040, .02, 1.05); this.wantDist = clamp(this.wantDist * (1 + input.wheel * .09), 3.2, 13);
+      this.yaw -= input.drag.x * .0052; this.pitch = clamp(this.pitch + input.drag.y * .0040, .02, 1.05); this.wantDist = clamp(this.wantDist * (1 + input.wheel * .09), 2.4, 13);
       const q = (input.held('KeyQ') ? 1 : 0) - (input.held('KeyE') ? 1 : 0); if (q) { this.yaw += q * dt * 2.1; this.userTurn = 1.2; }
       this.userTurn -= dt;
       // tự xoay nhẹ ra sau lưng khi chạy ngang, để không cần đụng chuột

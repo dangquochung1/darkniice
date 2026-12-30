@@ -47,7 +47,7 @@ def pack(path):
     out, views = bytearray(), []
     for i, a in enumerate(doc['accessors']):
         x = fetch(doc, blob, i); r = role.get(i, ''); norm = a.get('normalized', False); stride = None; target = 34962
-        if r == 'NORMAL':
+        if r in ('NORMAL', '_ON'):
             q = np.rint(np.clip(x, -1, 1) * 127).astype(np.int8); x = np.concatenate([q, np.zeros((len(q), 1), np.int8)], 1); norm, stride = True, 4
         elif r == 'TEXCOORD_0' and x.dtype == np.float32 and x.min() >= 0 and x.max() <= 1:
             x = np.rint(x * 65535).astype(np.uint16); norm = True
@@ -67,7 +67,7 @@ def pack(path):
         out += x.tobytes(); views.append(v)
         a.update(bufferView=i, componentType=CODES[x.dtype]); a.pop('byteOffset', None)
         if norm: a['normalized'] = True
-        if r == 'NORMAL': a.pop('min', None); a.pop('max', None)
+        if r in ('NORMAL', '_ON'): a.pop('min', None); a.pop('max', None)
     while len(out) % 4: out.append(0)
     doc['bufferViews'] = views; doc['buffers'] = [{'byteLength': len(out)}]
     for k in ('extensionsUsed', 'extensionsRequired'): doc[k] = sorted(set(doc.get(k, [])) | {'KHR_mesh_quantization'})

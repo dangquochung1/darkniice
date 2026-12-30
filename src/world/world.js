@@ -1,7 +1,8 @@
 // Bối cảnh: sân đền hoang trên đỉnh đồi trong sương sớm, ngược sáng như bức tranh gốc.
 import * as THREE from 'three';
+import { FxMaterial } from '../core/grade.js';
 import { mergeGeometries } from '../../vendor/jsm/utils/BufferGeometryUtils.js';
-import { NOISE } from '../core/glsl.js';
+import { NOISE, noiseUniform } from '../core/glsl.js';
 import { TAU, rand, lerp, smooth, clamp } from '../core/util.js';
 
 export const ARENA_R = 15.5;               // bán kính sân đấu
@@ -37,7 +38,7 @@ export class World {
 
   // ------------------------------------------------------------------ bầu trời
   _sky(pano) {
-    const m = this.skyMat = new THREE.ShaderMaterial({
+    const m = this.skyMat = new FxMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { tPano: { value: pano }, uTime: this.time, uGloom: this.gloom, uMoonDir: { value: new THREE.Vector3(.325, .385, -.865).normalize() } },
       vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
@@ -93,7 +94,7 @@ export class World {
     stone.wrapS = stone.wrapT = THREE.RepeatWrapping; stone.anisotropy = 8;
     const m = new THREE.MeshLambertMaterial({ map: stone });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uGloom = this.gloom;
+      s.uniforms.uGloom = this.gloom; Object.assign(s.uniforms, noiseUniform);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uGloom;' + NOISE)
         .replace('#include <map_fragment>', /* glsl */`
@@ -130,7 +131,7 @@ export class World {
     }
     g.setAttribute('aP', new THREE.InstancedBufferAttribute(A.subarray(0, k * 4), 4)); g.setAttribute('aQ', new THREE.InstancedBufferAttribute(B.subarray(0, k * 4), 4)); g.instanceCount = k;
     this.push = { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) };
-    const m = this.grassMat = new THREE.ShaderMaterial({
+    const m = this.grassMat = new FxMaterial({
       side: THREE.DoubleSide, fog: true,
       uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: this.time, uPush: this.push, uGloom: this.gloom },
       vertexShader: NOISE + /* glsl */`
@@ -266,7 +267,7 @@ export class World {
   _petals() {
     const N = 260, g = new THREE.InstancedBufferGeometry(), base = new THREE.PlaneGeometry(.052, .038, 2, 1); { const p = base.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getX(i)) * .35); }
     g.index = base.index; g.setAttribute('position', base.attributes.position); const A = new Float32Array(N * 4); for (let i = 0; i < N; i++) A.set([rr(-17, 17), rnd() * 9, rr(-17, 17), rnd()], i * 4); g.setAttribute('aP', new THREE.InstancedBufferAttribute(A, 4)); g.instanceCount = N;
-    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: this.time, uGloom: this.gloom }, vertexShader: /* glsl */`attribute vec4 aP; uniform float uTime; varying float vS; mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1,0,0,0,c,s,0,-s,c);} mat3 ry(float a){float c=cos(a),s=sin(a);return mat3(c,0,-s,0,1,0,s,0,c);} 
+    const m = new FxMaterial({ side: THREE.DoubleSide, uniforms: { uTime: this.time, uGloom: this.gloom }, vertexShader: /* glsl */`attribute vec4 aP; uniform float uTime; varying float vS; mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1,0,0,0,c,s,0,-s,c);} mat3 ry(float a){float c=cos(a),s=sin(a);return mat3(c,0,-s,0,1,0,s,0,c);} 
       void main(){ float t = uTime * (.42 + aP.w * .4); vec3 p = aP.xyz; p.y = mod(p.y - t, 9.0); p.x = mod(p.x + uTime * .55 + sin(t * 1.4 + aP.w * 40.) * .7 + 17., 34.) - 17.; p.z += cos(t * 1.1 + aP.w * 27.) * .8;
       vec3 q = ry(t * 2. + aP.w * 9.) * rx(t * 3.1 + aP.w * 20.) * position; vS = .72 + .38 * abs(sin(t * 3.1 + aP.w * 20.)); gl_Position = projectionMatrix * viewMatrix * vec4(p + q * (1. + aP.w * .5), 1.); }`,
       fragmentShader: `varying float vS; uniform float uGloom; void main(){ gl_FragColor = vec4(vec3(.80,.91,.97) * vS * (1. - uGloom * .4), 1.); }` });
@@ -276,7 +277,7 @@ export class World {
   _mist() {
     const N = 26, g = new THREE.InstancedBufferGeometry(), b = new THREE.PlaneGeometry(1, 1); g.index = b.index; g.setAttribute('position', b.attributes.position); g.setAttribute('uv', b.attributes.uv);
     const A = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const a = i / N * TAU + rr(-.2, .2), r = rr(17, 30); A.set([Math.cos(a) * r, rr(.2, 1.4), Math.sin(a) * r, rnd()], i * 4); } g.setAttribute('aP', new THREE.InstancedBufferAttribute(A, 4)); g.instanceCount = N;
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: this.time, uGloom: this.gloom }, vertexShader: /* glsl */`attribute vec4 aP; uniform float uTime; varying vec2 vUv; varying float vS; void main(){ vUv = uv; vS = aP.w; vec3 c = aP.xyz; float a = uTime * .008 * (aP.w > .5 ? 1. : -1.); c.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * c.xz; vec4 mv = viewMatrix * vec4(c, 1.); mv.xy += position.xy * vec2(15. + aP.w * 9., 3.6 + aP.w * 2.4); gl_Position = projectionMatrix * mv; }`,
+    const m = new FxMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: this.time, uGloom: this.gloom }, vertexShader: /* glsl */`attribute vec4 aP; uniform float uTime; varying vec2 vUv; varying float vS; void main(){ vUv = uv; vS = aP.w; vec3 c = aP.xyz; float a = uTime * .008 * (aP.w > .5 ? 1. : -1.); c.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * c.xz; vec4 mv = viewMatrix * vec4(c, 1.); mv.xy += position.xy * vec2(15. + aP.w * 9., 3.6 + aP.w * 2.4); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: NOISE + /* glsl */`varying vec2 vUv; varying float vS; uniform float uTime, uGloom; void main(){ vec2 p = vUv - .5; float n = fbm(vUv * vec2(3.5, 1.6) + vec2(uTime * .02 + vS * 10., vS * 7.)); float a = smoothstep(.5, .05, length(p * vec2(1., 1.05))) * smoothstep(.22, .72, n) * .42; gl_FragColor = vec4(mix(vec3(.80,.90,.94), vec3(.05,.10,.16), uGloom * .9), a); }` });
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; this.root.add(mesh);
   }
@@ -284,7 +285,7 @@ export class World {
   /** Dải núi và rừng thông mờ dần trong sương để cảnh có chiều sâu. */
   _hills() {
     const layer = (R, base, amp, col, seed, trees) => { const n = 360, pos = [], idx = []; for (let i = 0; i <= n; i++) { const a = i / n * TAU; let h = base + amp * (Math.sin(a * 3 + seed) * .5 + Math.sin(a * 7 + seed * 2.1) * .3 + Math.sin(a * 17 + seed * 3.3) * .12); if (trees) h += Math.abs(((i * 3 + seed * 10) % 5) - 2.5) * trees * (Math.sin(a * 11 + seed) > -.2 ? 1 : .2); const x = Math.cos(a) * R, z = Math.sin(a) * R; pos.push(x, h, z, x, -40, z); if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-      const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(col) }, uH: { value: base }, uGloom: this.gloom }, vertexShader: `varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`, fragmentShader: `varying float vY; uniform vec3 uC; uniform float uH, uGloom; void main(){ vec3 c = mix(vec3(.80,.90,.94), uC, smoothstep(uH - 13., uH + 5., vY)); gl_FragColor = vec4(mix(c, c * .12 + vec3(.01,.02,.04), uGloom), 1.); }` }); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -5; this.root.add(mesh); };
+      const m = new FxMaterial({ side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(col) }, uH: { value: base }, uGloom: this.gloom }, vertexShader: `varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`, fragmentShader: `varying float vY; uniform vec3 uC; uniform float uH, uGloom; void main(){ vec3 c = mix(vec3(.80,.90,.94), uC, smoothstep(uH - 13., uH + 5., vY)); gl_FragColor = vec4(mix(c, c * .12 + vec3(.01,.02,.04), uGloom), 1.); }` }); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -5; this.root.add(mesh); };
     layer(210, 9, 13, '#a9c6d4', 1.3, 0); layer(150, 2, 8, '#86aabd', 4.1, .5); layer(95, -5, 4.5, '#5f8aa0', 2.2, .9);
   }
 

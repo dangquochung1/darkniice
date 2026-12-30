@@ -1,5 +1,6 @@
 // Những con mắt: đĩa xanh nhạt phát sáng, đồng tử đen nhỏ, quầng mí tối. Tất cả vẽ chung 1 lần.
 import * as THREE from 'three';
+import { FxMaterial } from '../core/grade.js';
 import { damp, noise1, clamp } from '../core/util.js';
 
 const MAX = 180; const _v = new THREE.Vector3(), _c = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -8,26 +9,26 @@ export class EyeField {
     this.list = []; const base = new THREE.PlaneGeometry(2, 2), g = this.g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position);
     this.a = new Float32Array(MAX * 4); this.b = new Float32Array(MAX * 4); this.c = new Float32Array(MAX * 4); for (const [n, arr] of [['aA', this.a], ['aB', this.b], ['aC', this.c]]) { const at = new THREE.InstancedBufferAttribute(arr, 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, at); }
     g.instanceCount = 0; this.time = 0;
-    const m = new THREE.ShaderMaterial({
+    const m = new FxMaterial({
       transparent: true, depthWrite: false,
       vertexShader: /* glsl */`attribute vec4 aA, aB, aC; varying vec2 vP; varying vec4 vB, vC; void main(){ vP = position.xy * 1.55; vB = aB; vC = aC; vec4 mv = viewMatrix * vec4(aA.xyz, 1.); float s = sin(aC.x), c = cos(aC.x); mv.xy += mat2(c, s, -s, c) * position.xy * 1.55 * aA.w; mv.z += aC.y; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: /* glsl */`varying vec2 vP; varying vec4 vB, vC; // vB: open, lookx, looky, glow
         void main(){
-          float open = vB.x, r = length(vP); vec2 p = vP;
+          float open = vB.x, r = length(vP), aa = fwidth(r) * .9 + .002; vec2 p = vP;
           float x2 = p.x * p.x, almond = smoothstep(.80, .50, open);      // mở nửa chừng thì khóe mắt nhọn lại
           float lidU = open * 1.12 * mix(sqrt(max(0., 1. - x2 * .82)), max(0., 1.08 - x2), almond), lidD = open * 1.02 * mix(sqrt(max(0., 1. - x2 * .90)), max(0., 1.02 - x2), almond);
-          float slit = smoothstep(.05, -.03, p.y - lidU) * smoothstep(.05, -.03, -p.y - lidD) * step(.01, open);
-          float ball = smoothstep(1.0, .93, r) * slit;
+          float slit = smoothstep(aa, -aa, p.y - lidU) * smoothstep(aa, -aa, -p.y - lidD) * step(.01, open);
+          float ball = smoothstep(.97 + aa, .97 - aa, r) * slit;
           vec2 look = vB.yz; float pr = length(p - look * .34);
-          float pup = smoothstep(.245, .205, pr); float ring = smoothstep(.10, .0, abs(pr - .235));
+          float pup = smoothstep(.232 + aa, .232 - aa, pr); float ring = smoothstep(.075 + aa, .065 - aa, abs(pr - .235));
           vec3 col = mix(vec3(.30,.50,.68), vec3(.56,.77,.92), smoothstep(1., .30, r - look.y * .1));
           col *= .86 + .14 * smoothstep(-.9, .6, p.y); col = mix(col, vec3(.35,.52,.68), ring * .45);
-          col = mix(col, vec3(.006,.012,.022), pup); col = mix(col, vec3(.10,.17,.25), smoothstep(.10,.03,pr) * .8);
+          col = mix(col, vec3(.006,.012,.022), pup); col = mix(col, vec3(.10,.17,.25), smoothstep(.070 + aa, .070 - aa, pr) * .8);
           col *= 1. + vB.w * 1.1 * (1. - pup);
           col = mix(col, vec3(.42,.62,.76), smoothstep(.10, -.02, lidU - p.y) * .45);
           float halo = smoothstep(1.5, .92, r) * .92 * smoothstep(0., .25, open + .12);
           // hốc mắt: vành tối sát tròng, rồi mí dưới xám xanh như trong tranh
-          vec2 e = vec2(p.x * 1.02, (p.y + .13) * .93); float er = length(e), lid = smoothstep(1.06, 1.13, r) * smoothstep(1.36, 1.27, er) * smoothstep(.55, -.35, p.y + abs(p.x) * .25) * smoothstep(.9, 1., vC.w) * smoothstep(.05, .5, open);
+          vec2 e = vec2(p.x * 1.02, (p.y + .13) * .93); float er = length(e), lid = smoothstep(1.08 - aa, 1.08 + aa, r) * smoothstep(1.32 + aa, 1.32 - aa, er) * smoothstep(.55, -.35, p.y + abs(p.x) * .25) * smoothstep(.9, 1., vC.w) * smoothstep(.05, .5, open);
           float a = max(ball, max(halo * vC.w, lid * .95)) * vC.z;
           vec3 c = mix(mix(vec3(.008,.014,.027), vec3(.034,.070,.104) * (.8 + .5 * smoothstep(1.30, 1.16, er)), lid), col, ball); if (a < .01) discard; gl_FragColor = vec4(c, a);
         }`,

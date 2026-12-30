@@ -1,11 +1,11 @@
 // Điểm vào: tải tài nguyên, ghép các hệ thống và chạy vòng lặp.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
-import { Renderer } from './core/renderer.js';
+import { Renderer, QUALITY } from './core/renderer.js';
 import { Input } from './core/input.js';
 import { CameraRig } from './core/camera.js';
 import { AudioSys } from './core/audio.js';
-import { Scripts, damp, clamp, rand, TAU } from './core/util.js';
+import { Scripts, damp, clamp, rand, wrapPi, TAU } from './core/util.js';
 import { World, ARENA_R } from './world/world.js';
 import { Smoke, Sparks } from './shadow/particles.js';
 import { EyeField } from './shadow/eyes.js';
@@ -15,14 +15,15 @@ import { Fx } from './shadow/fx.js';
 import { shared } from './shadow/materials.js';
 import { Dummies } from './dummy/scarecrow.js';
 import { Hero, Decoy } from './hero/hero.js';
+import { heroUniforms } from './hero/look.js';
 import { Skills } from './hero/skills.js';
 import { Tableau } from './title.js';
 import { Hud } from './ui/hud.js';
 
 const $ = (s) => document.querySelector(s), ui = $('#ui'), go = $('#go');
 // cỡ file (byte) chỉ dùng cho thanh tải
-const MODELS = { hero: 6734503, mask: 882747, hand: 332531, hand_lo: 85379, demon: 319607 };
-const TEXTURES = { sky: 'sky', stone: 'stone', heroTex: 'hero', lidsTex: 'lids' }, TEX_WEIGHT = { sky: 1, stone: 1, heroTex: 6, lidsTex: 1 };
+const MODELS = { hero: 2547000, mask: 366939, hand: 332531, hand_lo: 85379, demon: 319607 };
+const TEXTURES = { sky: 'sky', stone: 'stone', skin: 'skin', eyes: 'eyes', hair: 'hair', haori: 'haori', silk: 'silk', maskT: 'mask' }, HERO_TEX = ['skin', 'eyes', 'hair', 'haori', 'silk', 'maskT'];
 
 /** Mô hình GLB nằm trong file JSON (base64), do tools/pack_models.py tạo: trang chia sẻ công khai không phát file .glb. */
 async function fetchModel(name, onProgress) {
@@ -34,10 +35,10 @@ async function fetchModel(name, onProgress) {
 }
 
 async function load(onProgress) {
-  const gl = new GLTFLoader(), tl = new THREE.TextureLoader(), out = {}, got = {}, weight = { ...TEX_WEIGHT }; for (const k in MODELS) weight[k] = Math.max(.5, MODELS[k] / 8e5); const keys = Object.keys(weight), total = keys.reduce((a, k) => a + weight[k], 0);
+  const gl = new GLTFLoader(), tl = new THREE.TextureLoader(), out = {}, got = {}, weight = {}; for (const k in TEXTURES) weight[k] = .5; for (const k in MODELS) weight[k] = Math.max(.5, MODELS[k] / 8e5); const keys = Object.keys(weight), total = keys.reduce((a, k) => a + weight[k], 0);
   const tick = (k, v) => { got[k] = v; onProgress(keys.reduce((a, q) => a + weight[q] * (got[q] || 0), 0) / total); };
   await Promise.all(keys.map(async (k) => {
-    if (k in MODELS) out[k] = await gl.parseAsync(await fetchModel(k, (v) => tick(k, v)), ''); else { const t = await tl.loadAsync(`assets/tex/${TEXTURES[k]}.webp`); t.colorSpace = THREE.SRGBColorSpace; if (k.endsWith('Tex')) t.flipY = false; out[k] = t; }
+    if (k in MODELS) out[k] = await gl.parseAsync(await fetchModel(k, (v) => tick(k, v)), ''); else { const t = await tl.loadAsync(`assets/tex/${TEXTURES[k]}.webp`); t.colorSpace = THREE.SRGBColorSpace; if (HERO_TEX.includes(k)) { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 16; } out[k] = t; }
     tick(k, 1);
   })); return out;
 }
@@ -45,8 +46,10 @@ async function load(onProgress) {
 async function main() {
   const A = await load((p) => { $('#load i').style.transform = `scaleX(${p.toFixed(3)})`; });
   const renderer = new Renderer($('#view')), scene = new THREE.Scene(), g = { scene, renderer, state: 'title', time: 0, freeze: 0, darkTo: 0, _flash: 0, _impact: 0 }; window.__game = g;
-  g.world = new World(scene, { pano: A.sky, stone: A.stone }); g.world.gloomTo = 0; g.smoke = new Smoke(scene, 1100); g.sparks = new Sparks(scene, 520); g.eyes = new EyeField(scene); g.hands = new HandSystem(scene, A.hand.scene, A.hand_lo.scene, g.smoke); g.demon = new Demon(scene, A.demon.scene, g.hands, g.eyes, g.smoke); g.fx = new Fx(scene, g.smoke, g.sparks); g.dummies = new Dummies(scene, g.eyes); g.scripts = new Scripts(); g.input = new Input($('#view')); g.rig = new CameraRig(g.world); g.audio = new AudioSys(); g.hero = new Hero(scene, A.hero, A.mask, { hero: A.heroTex, lids: A.lidsTex }); g.decoy = new Decoy(scene, g.hero, g.eyes); g.skills = new Skills(g); g.tableau = new Tableau(g); g.hud = new Hud(g, ui);
+  g.world = new World(scene, { pano: A.sky, stone: A.stone }); g.world.gloomTo = 0; g.smoke = new Smoke(scene, 1100); g.sparks = new Sparks(scene, 520); g.eyes = new EyeField(scene); g.hands = new HandSystem(scene, A.hand.scene, A.hand_lo.scene, g.smoke); g.demon = new Demon(scene, A.demon.scene, g.hands, g.eyes, g.smoke); g.fx = new Fx(scene, g.smoke, g.sparks); g.dummies = new Dummies(scene, g.eyes); g.scripts = new Scripts(); g.input = new Input($('#view')); g.rig = new CameraRig(g.world); g.audio = new AudioSys(); g.hero = new Hero(scene, A.hero, A.mask, Object.fromEntries(HERO_TEX.map((k) => [k, A[k]]))); g.decoy = new Decoy(scene, g.hero, g.eyes); g.skills = new Skills(g); g.tableau = new Tableau(g); g.hud = new Hud(g, ui);
   const { hero, input, rig, audio, hud, dummies, tableau, skills, demon, world } = g; renderer.onResize = () => rig.resize(renderer.aspect); rig.resize(renderer.aspect);
+  const qs = $('#quality'), pref = { get() { try { return localStorage.getItem('da-anh-net'); } catch { return null; } }, set(v) { try { localStorage.setItem('da-anh-net', v); } catch { /* khung cách ly không cho lưu */ } } };
+  qs.innerHTML = Object.entries(QUALITY).map(([k, q]) => `<option value="${k}">${q.name}</option>`).join(''); renderer.onQuality = (q) => { const s = world.sun.shadow; if (s.mapSize.x !== q.map) { s.mapSize.set(q.map, q.map); s.map?.dispose(); s.map = null; } }; qs.value = QUALITY[pref.get()] ? pref.get() : 'auto'; if (qs.value !== 'auto') renderer.setQuality(qs.value); qs.addEventListener('change', () => { renderer.setQuality(qs.value); pref.set(qs.value); qs.blur(); });
   g.flash = (a) => { g._flash = Math.max(g._flash, a); }; g.impact = (d) => { g._impact = Math.max(g._impact, d); };
   g.axis = () => { if (g.state !== 'play') return { x: 0, z: 0, any: false }; const a = input.axis(), s = Math.sin(rig.yaw), c = Math.cos(rig.yaw); return { x: c * a.x - s * a.y, z: -s * a.x - c * a.y, any: a.any }; };
   // những con mắt mở trên trời khi quái nhập xác
@@ -80,11 +83,12 @@ async function main() {
     if (dt > 0) {
       skills.update(dt); hero.move(dt, ax, g.state === 'play' && !skills.ulting && !idle); g.scripts.update(dt); tableau.update(dt); hero.animate(dt); g.decoy.update(dt); demon.update(dt, hero, rig.cam, tableau.on ? rig.cam.position : (dummies.target(hero.pos, hero.yaw, 12)?.chest ?? rig.cam.position)); demon.updateImps(dt); g.hands.update(dt); dummies.update(dt, hero); g.fx.update(dt);
     }
-    rig.update(real, g.state === 'play' && !idle ? input : null, hero); g.eyes.update(dt, rig.cam, rig.cam.position); g.smoke.update(dt); g.sparks.update(dt); world.gloom.value = damp(world.gloom.value, world.gloomTo, 2.4, dt); world.update(dt, hero.pos); demonUniform();
+    rig.update(real, g.state === 'play' && !idle ? input : null, hero); g.eyes.update(dt, rig.cam, rig.cam.position); g.smoke.update(dt); g.sparks.update(dt); world.gloom.value = damp(world.gloom.value, world.gloomTo, 2.4, dt); world.update(dt, hero.pos); light(real);
     const P = world.push.value; P[0].set(hero.pos.x, 0, hero.pos.z, .75); for (let i = 1; i < 6; i++) { const h = g.hands.all[i - 1]; if (h && h.busy && h.pos.y < 1.6) P[i].set(h.pos.x, 0, h.pos.z, 1.1 * h.scale + .4); else P[i].set(0, -99, 0, 0); }
     const f = renderer.fx; g._flash = damp(g._flash, 0, 9, real); g._impact = Math.max(0, g._impact - real); f.flash = g._flash * .55; f.impact = g._impact > 0 ? 1 : damp(f.impact, 0, 22, real); f.dark = damp(f.dark, g.darkTo, 3, real); f.fade = damp(f.fade, 0, 2.2, real); f.aberr = damp(f.aberr, g._impact > 0 ? .035 : 0, 14, real); hud.update(real, rig.cam); input.endFrame(); renderer.render(scene, rig.cam, g.time);
   };
-  const demonUniform = () => {}; g.step = step; let last = performance.now(); g.auto = true; const loop = (now) => { const raw = Math.max(0, (now - last) / 1000); last = now; if (g.auto) { step(raw); renderer.adapt(raw); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); window.__ready = true;
+  // ánh sáng chính trên người cô bé luôn chếch trước trái máy quay, viền sáng thì theo mặt trăng thật
+  let keyYaw = null; const light = (dt) => { const c = rig.cam.position, y = Math.atan2(c.x - hero.pos.x, c.z - hero.pos.z) - .62; keyYaw = keyYaw === null || Math.abs(wrapPi(y - keyYaw)) > 1.6 ? y : keyYaw + wrapPi(y - keyYaw) * (1 - Math.exp(-dt * 2.4)); const u = heroUniforms; u.uKey.value.set(Math.sin(keyYaw) * .62, .72, Math.cos(keyYaw) * .62).normalize().transformDirection(rig.cam.matrixWorldInverse); u.uMoonV.value.copy(MOON).transformDirection(rig.cam.matrixWorldInverse); u.uFoot.value = hero.pos.y; u.uDark.value = world.gloom.value * .55; }; g.step = step; let last = performance.now(); g.auto = true; const loop = (now) => { const raw = Math.max(0, (now - last) / 1000); last = now; if (g.auto) { step(raw); renderer.adapt(raw); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); window.__ready = true;
 }
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), MOON = new THREE.Vector3(.325, .385, -.865).normalize();
 main().catch((e) => { console.error(e); go.textContent = 'Không tải được game'; const p = document.createElement('p'); p.className = 'lead'; p.textContent = location.protocol === 'file:' ? 'Trình duyệt chặn mở trực tiếp từ ổ đĩa. Hãy chạy qua máy chủ web, xem README.' : 'Hãy tải lại trang. Nếu vẫn lỗi, bật tăng tốc phần cứng (WebGL2) trong trình duyệt.'; $('#start').append(p); });

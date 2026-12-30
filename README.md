@@ -59,9 +59,38 @@ Muốn chỉnh sát thương, hồi chiêu: `src/hero/skills.js`. Muốn chỉnh
 
 ## Mô hình được tạo thế nào
 
-1. Tách cô bé khỏi ảnh gốc, vẽ lại dáng chữ A và mặt lưng bằng FLUX.2 klein 4B (Apache 2.0).
-2. Dựng khối 3D bằng TRELLIS.2 (MIT) và bản Turbo của Voyager (MIT).
-3. Bàn tay, bím tóc, lọn tóc rời, mặt nạ, tay quái, thân quái và bù nhìn được tạc bằng code trong `tools` và `src`.
-4. Gắn xương và xuất GLB bằng Blender, rồi nén và gói thành JSON cho trang web.
+Cô bé dựng hoàn toàn bằng code trong `tools/hero`, theo tranh thiết kế dáng chữ A vẽ lại từ ảnh gốc:
 
-Thư viện: three.js (MIT). Phông chữ: Be Vietnam Pro, Charm (OFL). Ảnh gốc do người dùng cung cấp, thuộc về tác giả của nó.
+| File | Nội dung |
+|---|---|
+| `joints.py` | Bộ xương và cách chia trọng số dùng chung cho mọi lớp áo |
+| `outfit.py` | Haori, tay áo rộng, kimono, obi, váy xếp ly, tất, dép: mặt tham số theo góc và độ cao |
+| `head.py` | Mặt, mắt và biểu cảm, kéo về tỉ lệ trẻ con |
+| `hair.py` | Từng lọn tóc, bím ba lọn |
+| `hand.py` | Bàn tay tạc bằng khối ngầm (SDF) |
+| `paint.py`, `motifs.json` | Texture vẽ bằng nét vector: hoa anh đào, chữ vàng, lá sen |
+| `build.py` | Ghép lại, nướng bóng kẽ, xuất `models/hero.glb` và `assets/tex` |
+
+```bash
+python tools/hero/build.py AvatarSample_A.vrm
+```
+
+```bash
+python tools/pack_models.py
+```
+
+Cần Python có `bpy numpy scipy pillow skia-python scikit-image fast-simplification`. File `AvatarSample_A.vrm` là `model.vrm` trong gói npm `@v-idol/vidol-agent-sample-a@1.0.0`.
+
+Bàn tay quái, thân quái, mặt nạ và bù nhìn cũng tạc bằng code, trong `tools` và `src`.
+
+## Nguồn sử dụng
+
+| Thành phần | Nguồn | Giấy phép |
+|---|---|---|
+| Lưới mặt, mắt và biểu cảm gốc | AvatarSample_A của VRoid Project (pixiv) | Cho sửa, phân phối lại, dùng thương mại, không bắt ghi nguồn |
+| Thư viện dựng hình `core.py`, `canvas.py`, `ao.py` | Dự án Nữ kiếm sĩ 3D của cùng chủ kho | Của chủ kho |
+| Tranh thiết kế dáng chữ A | Vẽ lại từ ảnh gốc bằng FLUX.2 klein 4B | Apache 2.0 |
+| three.js | https://threejs.org | MIT |
+| Be Vietnam Pro, Charm | Google Fonts | SIL Open Font License 1.1 |
+
+Ảnh gốc do người dùng cung cấp, bản quyền ý tưởng thuộc về họa sĩ của nó.

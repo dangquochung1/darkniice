@@ -1,5 +1,6 @@
 // "Chất bóng tối": đen chàm, vệt cọ, viền sáng xanh nhạt và mép tan thành khói như quái trong tranh.
 import * as THREE from 'three';
+import { FxMaterial } from '../core/grade.js';
 import { NOISE } from '../core/glsl.js';
 
 export const shared = { uTime: { value: 0 }, uSky: { value: new THREE.Vector3(.25, .8, -.55).normalize() } };
@@ -9,32 +10,34 @@ uniform float uTime, uDissolve, uSmoky, uFlash, uFade, uScale, uRimGain; uniform
 varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
 #include <common>
 #include <fog_pars_fragment>
-float bayer(vec2 p){ vec2 q = mod(floor(p), 4.); float a = mod(q.x + q.y * 2., 4.); return fract((a * 4. + mod(q.x * 3. + q.y, 4.)) / 16. + .03); }
+float cover(float v){ return clamp(v / max(fwidth(v), 1e-4) + .5, 0., 1.); }
 void main(){
   vec3 N = normalize(vN), V = normalize(vV); if (!gl_FrontFacing) N = -N;
-  float ndv = clamp(dot(N, V), 0., 1.), f = 1. - ndv;
-  vec3 q = vP * uScale;
-  float body = fbm3(q * 1.7 + vec3(0., -uTime * .10, 0.));
-  float wisps = fbm3(q * vec3(5.5, 2.4, 5.5) + vec3(uTime * .07, -uTime * .45, 0.));
+  float ndv = clamp(dot(N, V), 0., 1.), f = 1. - ndv; vec3 q = vP * uScale;
+  float body = vnoise3(q * 1.7 + vec3(0., -uTime * .10, 0.)) * .62 + vnoise3(q * 3.7 - 5.) * .38;
+  vec3 wq = q * vec3(5.5, 2.4, 5.5) + vec3(uTime * .07, -uTime * .45, 0.); float wisps = vnoise3(wq) * .58 + vnoise3(wq * 2.1 + 7.) * .42;
   float near = clamp((length(vV) - .55) / 1.15, 0., 1.) * uFade;      // mờ dần khi sát ống kính để không che khung hình
-  if (near < .999 && near <= bayer(gl_FragCoord.xy)) discard;
-  float cut = max(uDissolve, vDis) * 1.25 - .12; if (wisps * .72 + body * .42 < cut) discard;
-  float burn = smoothstep(cut + .16, cut, wisps * .72 + body * .42) * step(.001, uDissolve) * (1. - step(uDissolve, vDis));
-  if (uSmoky > .001 && smoothstep(.34, 1., f) * uSmoky > wisps + .16) discard;
-  // vệt cọ dọc theo khối
-  float brush = vnoise(vec2(q.x * 9. + q.z * 7., q.y * 1.6 + body * 2.)) * .55 + vnoise(vec2(q.x * 23. - q.z * 19., q.y * 3.1)) * .45;
-  float sky = pow(clamp(dot(N, uSky) * .5 + .5, 0., 1.), 3.) * smoothstep(-.4, .7, vAO) * (gl_FrontFacing ? 1. : .12);
-  vec3 c = uInk * (.55 + brush * .9);
-  c += vec3(.018, .050, .086) * sky * (.35 + brush * 1.5) * (1. - .55 * body);
-  c += vec3(.030, .075, .115) * smoothstep(.62, .80, brush) * sky * .8;
-  c *= mix(.45, 1., max(vAO, 0.));
+  // tan biến và mép sợi khói: bỏ theo mức phủ điểm ảnh nên mép sắc mà không răng cưa
+  float cut = max(uDissolve, vDis) * 1.25 - .12, dv = wisps * .72 + body * .42 - cut, al = cover(dv);
+  float burn = smoothstep(.10, .0, dv) * step(.001, uDissolve) * (1. - step(uDissolve, vDis));
+  if (uSmoky > .001) al *= cover(wisps + .16 - smoothstep(.34, 1., f) * uSmoky);
+  al *= near; if (al < .02) discard;
+  // nét cọ dọc theo khối, chia tông cắt sắc như tranh
+  float s1 = vnoise(vec2(q.x * 9. + q.z * 7., q.y * 1.6 + body * 2.)), s2 = vnoise(vec2(q.x * 23. - q.z * 19., q.y * 3.1)), brush = s1 * .6 + s2 * .4;
+  float sky = pow(clamp(dot(N, uSky) * .5 + .5, 0., 1.), 2.4) * smoothstep(-.4, .7, vAO) * (gl_FrontFacing ? 1. : .12), lv = sky * (.50 + brush), aw = min(fwidth(lv), .10) + .012;
+  vec3 c = uInk * .85;
+  c = mix(c, uInk + vec3(.0045, .0125, .0215), smoothstep(.15 - aw, .15 + aw, lv));
+  c = mix(c, uInk + vec3(.0125, .0330, .0550), smoothstep(.37 - aw, .37 + aw, lv));
+  c = mix(c, uInk + vec3(.0280, .0660, .1000), smoothstep(.62 - aw, .62 + aw, lv) * .85);
+  c *= mix(.40, 1., max(vAO, 0.));
   // móng tay xanh xám, sáng hơn da như trong tranh
-  float nail = smoothstep(.35, .75, vNail); c = mix(c, vec3(.030, .066, .094) * (.55 + brush * .8 + sky * .9), nail); c *= 1. - .75 * smoothstep(.02, .3, vNail) * (1. - nail);
-  float line = smoothstep(.70, .97, f) * (.30 + wisps * 1.1) * (gl_FrontFacing ? 1. : .15);
-  c += uRim * line * uRimGain * smoothstep(.10, .75, vAO);
-  c += vec3(.55, 1.05, 1.45) * burn * .9;
+  float nw = min(fwidth(vNail), .2) + .03, nail = smoothstep(.52 - nw, .52 + nw, vNail); c = mix(c, vec3(.030, .066, .094) * (.55 + step(.5, brush) * .35 + sky * .9), nail); c *= 1. - .70 * smoothstep(.10, .34, vNail) * (1. - nail);
+  // viền sáng mảnh, đứt nét như bút lông
+  float e = f + (s2 - .5) * .13, ew = min(fwidth(e), .12) + .010, line = smoothstep(.80 - ew, .80 + ew, e) * smoothstep(.26, .50, s1 + sky * .5) * (gl_FrontFacing ? 1. : .15);
+  c += uRim * line * uRimGain * .85 * smoothstep(.10, .75, vAO);
+  c += vec3(.45, .95, 1.35) * burn * .9;
   c = mix(c, vec3(.75, .95, 1.1), uFlash);
-  gl_FragColor = vec4(c, 1.);
+  gl_FragColor = vec4(c, al);
   #include <fog_fragment>
 }`;
 
@@ -96,8 +99,8 @@ export function armMaterial(o = {}) {
 }
 
 export function shadowMaterial(o = {}) {
-  const m = new THREE.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: FRAG, fog: true, side: o.side ?? THREE.FrontSide,
+  const m = new FxMaterial({
+    vertexShader: VERT, fragmentShader: FRAG, fog: true, alphaToCoverage: true, side: o.side ?? THREE.FrontSide,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: shared.uTime, uSky: shared.uSky,
       uDissolve: { value: o.dissolve ?? 0 }, uSmoky: { value: o.smoky ?? 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uWobble: { value: o.wobble ?? 0 }, uSway: { value: o.sway ?? 0 }, uTail: { value: 0 }, uTether: { value: new THREE.Vector3() }, uScale: { value: o.scale ?? 1 }, uRimGain: { value: o.rim ?? .55 },

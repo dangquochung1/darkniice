@@ -1,5 +1,6 @@
 // Khói mực (alpha) và tàn sáng (cộng màu), vẽ bằng instancing nên mỗi loại chỉ tốn 1 draw call.
 import * as THREE from 'three';
+import { FxMaterial } from '../core/grade.js';
 import { TAU, rand, lerp } from '../core/util.js';
 
 let atlas = null;
@@ -27,10 +28,10 @@ class Pool {
 
 export class Smoke extends Pool {
   constructor(scene, n = 900) {
-    super(scene, n, new THREE.ShaderMaterial({
+    super(scene, n, new FxMaterial({
       transparent: true, depthWrite: false, uniforms: { tMap: { value: smokeAtlas() } },
       vertexShader: /* glsl */`attribute vec4 aA, aB, aC; varying vec2 vUv; varying vec4 vC; void main(){ float s = sin(aB.x), c = cos(aB.x); vec2 p = mat2(c, s, -s, c) * position.xy; p.x *= aB.w; vec4 mv = viewMatrix * vec4(aA.xyz, 1.); mv.xy += p * aA.w; vUv = uv * .5 + vec2(mod(aB.z, 2.), floor(aB.z / 2.)) * .5; float near = smoothstep(.35, 1.8, -mv.z); vC = vec4(aC.xyz, aB.y * near); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: /* glsl */`uniform sampler2D tMap; varying vec2 vUv; varying vec4 vC; void main(){ float a = texture2D(tMap, vUv).r; a = smoothstep(.05, .85, a) * vC.a; if (a < .004) discard; gl_FragColor = vec4(vC.rgb, a); }`,
+      fragmentShader: /* glsl */`uniform sampler2D tMap; varying vec2 vUv; varying vec4 vC; void main(){ float t = texture2D(tMap, vUv).r, th = 1. - min(vC.a, .92), soft = mix(.10, .42, smoothstep(.02, .10, vC.b)), a = smoothstep(th, th + soft + fwidth(t), t) * mix(.94, .55, smoothstep(.02, .10, vC.b)) * smoothstep(0., .12, vC.a); if (a < .01) discard; gl_FragColor = vec4(vC.rgb, a); }`,
     }), 6);
   }
   /** kind: puff mặc định; vel, size0→size1, life, alpha, light (0 đen, 1 xanh nhạt). */
