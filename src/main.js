@@ -41,8 +41,10 @@ async function main() {
 
   // ---------------------------------------------------------------- màn mở đầu
   const enterTitle = () => { g.state = 'title'; hero.teleport(_v.set(0, 0, 0), 0); hero.stopClip(); hero.vel.set(0, 0, 0); g.decoy.end(); tableau.exit(30); tableau.enter({ yaw: 0, snap: true, fast: true }); rig.play((t, o) => tableau.shot(o, Math.sin(t * .16) * .25 + .25, .24), 0, 1.5); rig.shotW = 1; rig.yaw = 0; rig.pitch = .24; ui.classList.add('title'); };
-  let begun = false; const begin = () => { if (begun || go.disabled) return; begun = true; audio.start(); audio.play('ult'); g.state = 'play'; tableau.exit(5); rig.stop(); ui.classList.remove('title'); g.flash(.25); setTimeout(() => { if (!dummies.list.length) dummies.formation('pack', 5, hero.pos, Math.PI); }, 500); $('#view').focus?.(); };
-  enterTitle(); ui.classList.add('ready'); go.disabled = false; go.textContent = 'Bấm phím bất kỳ để bắt đầu'; go.addEventListener('click', begin);
+  // trang được cập nhật giữa chừng thì sân tập vẫn còn nguyên
+  let saved = null; const hot = window.claude?.hot; hot?.snapshot?.(() => ({ on: g.state === 'play', mv: dummies.moving, d: dummies.list.map((d) => [Math.round(d.home.x * 100) / 100, Math.round(d.home.z * 100) / 100]) })); hot?.ready?.((s) => { if (s?.on && Array.isArray(s.d)) saved = s; });
+  let begun = false; const begin = () => { if (begun || go.disabled) return; begun = true; audio.start(); audio.play('ult'); g.state = 'play'; tableau.exit(5); rig.stop(); ui.classList.remove('title'); g.flash(.25); setTimeout(() => { if (dummies.list.length) return; if (saved) { for (const [x, z] of saved.d) dummies.add(+x || 0, +z || 0); dummies.moving = $('#mv').checked = !!saved.mv; } else dummies.formation('pack', 5, hero.pos, Math.PI); }, 500); window.focus(); $('#view').focus?.(); };
+  enterTitle(); ui.classList.add('ready'); go.disabled = false; go.textContent = 'Bấm chuột hoặc phím bất kỳ để bắt đầu'; go.addEventListener('click', begin);
 
   // ---------------------------------------------------------------- ảnh chờ khi đứng yên
   let afk = 0, idle = false; const helpEl = $('#help');
