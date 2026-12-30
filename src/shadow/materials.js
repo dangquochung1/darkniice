@@ -6,7 +6,7 @@ import { NOISE } from '../core/glsl.js';
 export const shared = { uTime: { value: 0 }, uSky: { value: new THREE.Vector3(.25, .8, -.55).normalize() }, ...voidUniform, uPaper: { value: 0 } };   // uVoid: đang ở trong vực tối, mọi thứ bóng tối cần viền sáng hơn để tách khỏi nền đen
 
 const FRAG = NOISE + /* glsl */`
-uniform float uTime, uDissolve, uSmoky, uFlash, uFade, uScale, uRimGain, uVoid, uBone, uNear, uPaper; uniform vec3 uInk, uRim, uSky;
+uniform float uTime, uDissolve, uSmoky, uFlash, uFade, uScale, uRimGain, uVoid, uBone, uNear, uPaper, uFlat; uniform vec3 uInk, uRim, uSky; uniform vec2 uEye;
 varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
 #include <common>
 #include <fog_pars_fragment>
@@ -24,7 +24,7 @@ void main(){
   al *= near; if (al < .02) discard;
   // nét cọ dọc theo khối, chia tông cắt sắc như tranh
   float s1 = vnoise(vec2(q.x * 9. + q.z * 7., q.y * 1.6 + body * 2.)), s2 = vnoise(vec2(q.x * 23. - q.z * 19., q.y * 3.1)), brush = s1 * .6 + s2 * .4;
-  float sky = pow(clamp(dot(N, uSky) * .5 + .5, 0., 1.), 2.4) * smoothstep(-.4, .7, vAO) * (gl_FrontFacing ? 1. : .12), lv = sky * (.50 + brush), aw = min(fwidth(lv), .10) + .012;
+  float sky = pow(clamp(dot(N, uSky) * .5 + .5, 0., 1.), 2.4) * smoothstep(-.4, .7, vAO) * (gl_FrontFacing ? 1. : .12), lv = sky * (.50 + brush) * uFlat, aw = min(fwidth(lv), .10) + .012;
   vec3 c = uInk * .85; float lt = 1. - uVoid * .72;
   c = mix(c, uInk + vec3(.0045, .0125, .0215) * lt, smoothstep(.15 - aw, .15 + aw, lv));
   c = mix(c, uInk + vec3(.0125, .0330, .0550) * lt, smoothstep(.37 - aw, .37 + aw, lv));
@@ -32,6 +32,18 @@ void main(){
   c *= mix(.40, 1., max(vAO, 0.));
   // móng tay xanh xám, sáng hơn da như trong tranh
   float nw = min(fwidth(vNail), .2) + .03, nail = smoothstep(.52 - nw, .52 + nw, vNail); c = mix(c, mix(vec3(.030, .066, .094) * (.55 + step(.5, brush) * .35 + sky * .9), vec3(.30, .36, .40) * (.42 + smoothstep(.40, .44, brush) * .34 + sky * .8) * mix(.35, 1., max(vAO, 0.)), uBone), nail); c *= 1. - .70 * smoothstep(.10, .34, vNail) * (1. - nail);
+  #ifdef SWIRL
+  // nét cọ xám xoáy quanh con mắt, dày dần ra mép như tranh
+  vec2 ev = vP.xy - uEye; float er = length(ev), ea = atan(ev.x, -ev.y), sp = er - ea * .060, lw = min(fwidth(sp * 46.), 1.), br = vnoise(vec2(sp * 10., ea * 2.7 + 5.));
+  float st = smoothstep(.60, .60 + .05 + lw * .25, vnoise(vec2(sp * 46., ea * 1.5 + 3.))) * smoothstep(.40, .52, br) + smoothstep(.70, .76 + lw * .3, vnoise(vec2(sp * 92. + 9., ea * 2.4))) * smoothstep(.52, .62, br) * .8;
+  c = mix(c, mix(vec3(.050, .057, .066), vec3(.30, .33, .355), smoothstep(.60, .74, br)), clamp(st, 0., 1.) * (1. - nail) * smoothstep(1., .5, lw) * (.30 + .70 * smoothstep(.62, 1.05, er)) * smoothstep(-.1, .35, vP.z) * smoothstep(.12, .5, vAO));
+  #endif
+  #ifdef STROKE
+  // vết cọ xước chạy dọc thân, đậm nhạt từng mảng
+  vec2 sc = STROKE; float ln = sc.x * 9. + (vnoise(sc * vec2(1.6, .9)) - .5) * 5. + (vnoise(sc * vec2(4.1, 3.3)) - .5) * 1.6, lk = min(fwidth(ln), 1.), b2 = vnoise(vec2(sc.x * 2.3 + 7., sc.y * 1.5));
+  float sk = smoothstep(.62, .66 + lk * .25, vnoise(vec2(ln * 2.3, sc.y * 1.9 + 3.))) * smoothstep(.44, .52, b2);
+  c = mix(c, mix(vec3(.024, .028, .034), vec3(.135, .148, .16), smoothstep(.58, .70, b2)), sk * (1. - nail) * smoothstep(1., .5, lk) * smoothstep(.12, .5, vAO));
+  #endif
   // viền sáng mảnh, đứt nét như bút lông
   float e = f + (s2 - .5) * .13, ew = min(fwidth(e), .12) + .010, line = smoothstep(.80 - ew, .80 + ew, e) * smoothstep(.26, .50, s1 + sky * .5 + uVoid * .3) * (gl_FrontFacing ? 1. : .15);
   c += uRim * line * uRimGain * (.85 + uVoid * 1.5) * (1. - uPaper * .80) * smoothstep(.10, .75, vAO);
@@ -42,7 +54,7 @@ void main(){
 }`;
 
 const VERT = NOISE + /* glsl */`
-uniform float uTime, uWobble, uScale, uSway, uTail; uniform vec3 uTether; varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
+uniform float uTime, uWobble, uScale, uSway, uTail, uBase, uFogK; uniform vec3 uTether; varying vec3 vN, vV, vP, vW; varying float vAO, vNail, vDis;
 #ifdef USE_AO_ATTR
 attribute vec4 color;
 #endif
@@ -66,10 +78,13 @@ void main(){
   vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vV = -mvPosition.xyz; vW = (modelMatrix * vec4(transformed, 1.)).xyz;
   vAO = 1.; vNail = 0.; vDis = 0.;
   #ifdef USE_AO_ATTR
-  vAO = color.r; vNail = color.g;
+  vAO = color.r; vNail = color.g; vDis = color.b * uBase;
   #endif
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
+  #ifdef USE_FOG
+  vFogDepth *= uFogK;
+  #endif
 }`;
 
 // Cánh tay là một ống uốn theo đường Bezier từ chỗ neo (thân quái, tường, bóng địch...) tới cổ tay.
@@ -88,7 +103,7 @@ void main(){
   vec2 e = vec2(1.12, .90); vec3 o = X * position.x * e.x + Y * position.y * e.y;
   vec3 p = c + o * r; p += (X * sin(uTime * 1.9 + L * 1.7 + uSeed) + Y * cos(uTime * 1.5 + L * 1.3)) * uR1 * .22 * sin(t * 3.14159);
   vec3 nn = normalize(X * position.x * e.y + Y * position.y * e.x);
-  vP = vec3(position.x * .32, L * .55, position.y * .32) + uSeed; vAO = min(mix(-.72, 1., smoothstep(.08, .72, t)), mix(1., -.3, smoothstep(.50, .88, abs(dot(T, normalize(cameraPosition - p))))));      // gốc tay và đoạn nhìn dọc ống thì tối hẳn vNail = 0.; vDis = smoothstep(.16, 0., t) * .85;
+  vP = vec3(position.x * .32, L * .55, position.y * .32) + uSeed; vAO = min(mix(-.72, 1., smoothstep(.08, .72, t)), mix(1., -.3, smoothstep(.50, .88, abs(dot(T, normalize(cameraPosition - p)))))); vNail = 0.; vDis = 0.;      // gốc tay và đoạn nhìn dọc ống thì tối hẳn
   vN = normalize(mat3(viewMatrix) * nn); vec4 mvPosition = viewMatrix * vec4(p, 1.); vV = -mvPosition.xyz; vW = p; gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
@@ -103,10 +118,10 @@ export function shadowMaterial(o = {}) {
     vertexShader: VERT, fragmentShader: FRAG, fog: true, alphaToCoverage: true, side: o.side ?? THREE.FrontSide,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: shared.uTime, uSky: shared.uSky, uVoid: shared.uVoid,
-      uDissolve: { value: o.dissolve ?? 0 }, uSmoky: { value: o.smoky ?? 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uWobble: { value: o.wobble ?? 0 }, uSway: { value: o.sway ?? 0 }, uTail: { value: 0 }, uTether: { value: new THREE.Vector3() }, uScale: { value: o.scale ?? 1 }, uRimGain: { value: o.rim ?? .55 }, uBone: { value: o.bone ?? 0 }, uNear: { value: o.near ?? 1 }, uPaper: shared.uPaper,
+      uDissolve: { value: o.dissolve ?? 0 }, uSmoky: { value: o.smoky ?? 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uWobble: { value: o.wobble ?? 0 }, uSway: { value: o.sway ?? 0 }, uTail: { value: 0 }, uTether: { value: new THREE.Vector3() }, uScale: { value: o.scale ?? 1 }, uRimGain: { value: o.rim ?? .55 }, uBone: { value: o.bone ?? 0 }, uNear: { value: o.near ?? 1 }, uPaper: shared.uPaper, uFlat: { value: o.flat ?? 1 }, uBase: { value: o.base ?? 0 }, uFogK: { value: o.fogK ?? 1 }, uEye: { value: new THREE.Vector2(...(o.swirl ?? [0, 0])) },
       uInk: { value: new THREE.Color(o.ink ?? 0x000000).setRGB(...(o.inkRGB ?? [.0075, .0125, .024])) }, uRim: { value: new THREE.Color().setRGB(...(o.rimRGB ?? [.42, .70, .86])) },
     },
   });
-  if (o.ao) m.defines = { USE_AO_ATTR: 1 };
+  if (o.ao || o.swirl || o.stroke) m.defines = { ...(o.ao && { USE_AO_ATTR: 1 }), ...(o.swirl && { SWIRL: 1 }), ...(o.stroke && { STROKE: o.stroke }) };
   return m;
 }

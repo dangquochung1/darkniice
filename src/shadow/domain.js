@@ -8,10 +8,20 @@ import { clamp, damp, rand, TAU } from '../core/util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), EYES = 176, B_MAX = 12, SHAFT_DIR = V(.50, 1, -.30).normalize();
 
+/** Màu nền giấy theo hướng nhìn: quầng sáng ở uGlowD, sẫm dần ra xa. uMood: tối bốn góc, quầng sáng thu lại sau lưng quỷ sừng nai. */
+export const PAPER = /* glsl */`uniform vec3 uGlowD; uniform float uMood; vec3 paper0(vec3 d){ float k = clamp(dot(d, uGlowD), -1., 1.), g = pow(k * .5 + .5, 3.2); vec3 c = mix(vec3(.27, .285, .30), vec3(.95, .955, .96), clamp(g * 1.18 + .04, 0., 1.)); return c * mix(1., .30 + .70 * smoothstep(1.22, .16, acos(k)), uMood); }
+`;
+
 // ---- vỏ: mực dâng từ chân trời lên đỉnh, mép rỏ giọt
-const SHELL = NOISE + /* glsl */`
-varying vec3 vD; uniform float uTime, uLevel, uSeed, uPale; uniform vec3 uGlowD;
-vec3 paper(vec3 d, float n){ float g = pow(clamp(dot(d, uGlowD) * .5 + .5, 0., 1.), 3.2); vec3 c = mix(vec3(.27, .285, .30), vec3(.95, .955, .96), clamp(g * 1.18 + .04, 0., 1.)); return c * mix(1., .74, smoothstep(.46, .54, n) * (1. - g * .55)); }
+const SHELL = NOISE + PAPER + /* glsl */`
+varying vec3 vD; uniform float uTime, uLevel, uSeed, uPale;
+vec3 paper(vec3 d, float n){
+  float k = dot(d, uGlowD), g = pow(clamp(k * .5 + .5, 0., 1.), 3.2); vec3 c = paper0(d) * mix(1., .74, smoothstep(.46, .54, n) * (1. - g * .55));
+  // những vòng dây khổng lồ mờ trong sương
+  if (uMood > .01 && k > .1) { vec3 r1 = normalize(cross(vec3(0., 1., 0.), uGlowD)), u1 = cross(uGlowD, r1); vec2 q = vec2(dot(d, r1), dot(d, u1)) / k; float a = fwidth(q.x) + .002, m = 0.;
+    vec4 C[6]; C[0] = vec4(-.55, .95, .82, .013); C[1] = vec4(.62, 1.02, .74, .010); C[2] = vec4(.05, 1.35, 1.12, .016); C[3] = vec4(-1.10, .30, .60, .010); C[4] = vec4(1.22, .22, .70, .013); C[5] = vec4(.20, -.10, .92, .008);
+    for (int i = 0; i < 6; i++) m = max(m, smoothstep(C[i].w + a, C[i].w - a, abs(length((q - C[i].xy) * vec2(1., 1.18)) - C[i].z))); m = max(m, smoothstep(.030 + a, .030 - a, abs(q.x * .93 + q.y * .30 - .16)) * step(.05, q.y)); c *= 1. - .14 * m * uMood; }
+  return c; }
 void main(){
   vec3 d = normalize(vD); float el = asin(clamp(d.y, -1., 1.)) / 1.5708, az = atan(d.x, d.z); vec2 e = vec2(sin(az), cos(az));
   float n = fbm(e * 3.1 + uSeed) * .30 + fbm(e * 11. + vec2(uSeed, uTime * .25)) * .12, drip = pow(vnoise(e * 23. + uSeed), 3.) * .20, lv = uLevel * 1.42 - .30 + n + drip * (1. - uLevel); float s = lv - el, aa = fwidth(s) + 1e-4; if (s < -aa || el < -.10) discard;
@@ -20,8 +30,8 @@ void main(){
   gl_FragColor = vec4(c, 1.); }`;
 
 // ---- mặt nước đen: loang ra từ chân cô bé, gợn sóng là nét cọ trắng đứt quãng
-const FLOOR = NOISE + /* glsl */`
-varying vec2 vW; uniform float uTime, uR, uSpotK, uSpotR, uSeed, uPale; uniform vec3 uGlowD; uniform vec2 uO, uHero; uniform vec3 uSpot, uB[12];
+const FLOOR = NOISE + PAPER + /* glsl */`
+varying vec2 vW; uniform float uTime, uR, uSpotK, uSpotR, uSeed, uPale; uniform vec2 uO, uHero; uniform vec3 uSpot, uB[12];
 float ripples(vec2 h, float k, float sp, float thr, float sd){ float r = length(h), w = r * k - uTime * sp, id = floor(w), l = abs(fract(w) - .5), fw = fwidth(r) * k, a = atan(h.y, h.x), on = smoothstep(thr, thr + .06, vnoise(vec2(a * (1.4 + min(r, 8.) * .55) + id * 5.7, id * 3.1 + sd))); return smoothstep(.070 + fw, .070 - fw, l + .03 * sin(a * 9. + id)) * on * smoothstep(.55, .18, fw); }
 void main(){
   vec2 q = vW - uO; float r0 = length(q), a0 = atan(q.y, q.x); vec2 e = vec2(cos(a0), sin(a0)); float R = uR * (1. + (fbm(e * 2.6 + uSeed) - .5) * .42) - .25, s = R - r0, aa = fwidth(r0) + .002; if (s < -aa) discard;
@@ -31,7 +41,7 @@ void main(){
   float far = ripples(vW - uO, .52, .10, .72, 7.) * smoothstep(3., 6., r0) * smoothstep(30., 12., r0); c += vec3(.60, .70, .78) * far * .6;
   for (int i = 0; i < 12; i++) if (uB[i].z > .02) { vec2 p = vW - uB[i].xy; float r = length(p) / uB[i].z; if (r < 1.7) { float fw = fwidth(r), a = atan(p.y, p.x), w = r * 3.2 - uTime * .9 + float(i), l = abs(fract(w) - .5); c = mix(c, vec3(.012, .016, .027), smoothstep(1.05, .9, r)); c += vec3(.74, .85, .92) * smoothstep(.075 + fw * 3.2, .075 - fw * 3.2, l) * step(.44, vnoise(vec2(a * 2.2 + floor(w) * 4.1, float(i) * 3.7))) * smoothstep(1.7, 1.1, r) * smoothstep(.72, .86, r); } }
   if (uSpotK > .01) { vec2 p = vW - uSpot.xy; float r = length(p), edge = uSpotR + (vnoise(vec2(atan(p.y, p.x) * 5., 3.)) - .5) * .34; float in_ = smoothstep(edge + .06, edge - .06, r), hy = vW.y * 5.2 + (vnoise(vW * vec2(1.3, 3.)) - .5) * 1.5, fw = min(fwidth(hy), .5), hatch = smoothstep(.30 + fw, .30 - fw, abs(fract(hy) - .5)); c += uSpotK * in_ * mix(vec3(.17, .21, .25), vec3(.74, .82, .87), hatch) * mix(1., .62, smoothstep(0., uSpotR, r)); c += uSpotK * vec3(.86, .93, .97) * ripples(p, 2.3, .9, .40, 3.) * smoothstep(uSpotR * 2.6, uSpotR * .85, r) * smoothstep(uSpotR * .75, uSpotR * 1.02, r); }
-  if (uPale > .002) { float ln = max(0., dot(c, vec3(.333)) - .05); vec3 d = normalize(vec3(vW.x, 0., vW.y) - cameraPosition); float g = pow(clamp(dot(d, uGlowD) * .5 + .5, 0., 1.), 3.2), n = fbm(vW * .22 + uTime * .06), dist = length(vW - cameraPosition.xz); vec3 pc = mix(vec3(.27, .285, .30), vec3(.95, .955, .96), clamp(g * 1.18 + .04, 0., 1.)) * mix(.80, .97, smoothstep(4., 30., dist)) * mix(1., .80, smoothstep(.48, .54, n) * smoothstep(26., 6., dist)); c = mix(c, pc - ln * .62, uPale); }
+  if (uPale > .002) { float ln = max(0., dot(c, vec3(.333)) - .05); vec3 d = normalize(vec3(vW.x, 0., vW.y) - cameraPosition); float n = fbm(vW * .22 + uTime * .06), dist = length(vW - cameraPosition.xz); vec3 pc = paper0(d) * mix(.80, .97, smoothstep(4., 30., dist)) * mix(1., .80, smoothstep(.48, .54, n) * smoothstep(26., 6., dist)); c = mix(c, pc - ln * .62, uPale); }
   gl_FragColor = vec4(c, 1.); }`;
 
 // ---- miệng: vành trăng khuyết đầy răng cưa đan nhau, dài ngắn khác nhau
@@ -72,12 +82,12 @@ varying vec3 vN, vV, vW; varying float vH; uniform float uTime, uK; void main(){
 
 export class Domain {
   constructor(scene, world) {
-    this.scene = scene; this.world = world; this.on = false; this.k = 0; this.level = 0; this.R = 0; this.t = 0; this.eyeT = -9; this.shut = 0; this.shutTo = 0; this.endT = -9; this.spotK = 0; this.spotTo = 0; this.look = V(0, 1, 0); this.lookTo = null; this.full = false; this.pale = { value: 0 }; this.paleTo = 0; this.paleK = 6; this.glowD = V(0, .25, -1).normalize(); this.mouthT = -9; this.speed = 1;
+    this.scene = scene; this.world = world; this.on = false; this.k = 0; this.level = 0; this.R = 0; this.t = 0; this.eyeT = -9; this.shut = 0; this.shutTo = 0; this.endT = -9; this.spotK = 0; this.spotTo = 0; this.look = V(0, 1, 0); this.lookTo = null; this.full = false; this.pale = { value: 0 }; this.paleTo = 0; this.paleK = 6; this.mood = { value: 0 }; this.moodTo = 0; this.glowD = V(0, .25, -1).normalize(); this.mouthT = -9; this.speed = 1;
     // sân đền vẽ trước tiên để vỏ vực vẽ đè lên được
     world.root.traverse((o) => { if (o.isMesh && !o.material.transparent) o.renderOrder = Math.min(o.renderOrder, -5); });
     const T = shared.uTime, add = (g, m, order) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.visible = false; scene.add(o); return o; };
-    this.shell = add(new THREE.SphereGeometry(1, 64, 40), new FxMaterial({ raw: true, side: THREE.BackSide, depthFunc: THREE.AlwaysDepth, uniforms: { uTime: T, uLevel: { value: 0 }, uSeed: { value: 0 }, uPale: this.pale, uGlowD: { value: this.glowD } }, vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww * vec4(1., 1., .99999, 1.); }`, fragmentShader: SHELL }), -2);
-    const fg = new THREE.CircleGeometry(1, 96); fg.rotateX(-Math.PI / 2); this.floor = add(fg, new FxMaterial({ raw: true, uniforms: { uTime: T, uR: { value: 0 }, uO: { value: new THREE.Vector2() }, uHero: { value: new THREE.Vector2() }, uSpot: { value: V() }, uSpotK: { value: 0 }, uSpotR: { value: 3 }, uSeed: { value: 0 }, uPale: this.pale, uGlowD: { value: this.glowD }, uB: { value: this.bases = Array.from({ length: B_MAX }, () => V()) } }, vertexShader: `varying vec2 vW; uniform vec2 uO; uniform float uR; void main(){ vec2 p = uO + position.xz * (uR * 1.35 + 1.); vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, .022, p.y, 1.); }`, fragmentShader: FLOOR }), -1);
+    this.shell = add(new THREE.SphereGeometry(1, 64, 40), new FxMaterial({ raw: true, side: THREE.BackSide, depthFunc: THREE.AlwaysDepth, uniforms: { uTime: T, uLevel: { value: 0 }, uSeed: { value: 0 }, uPale: this.pale, uMood: this.mood, uGlowD: { value: this.glowD } }, vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww * vec4(1., 1., .99999, 1.); }`, fragmentShader: SHELL }), -2);
+    const fg = new THREE.CircleGeometry(1, 96); fg.rotateX(-Math.PI / 2); this.floor = add(fg, new FxMaterial({ raw: true, uniforms: { uTime: T, uR: { value: 0 }, uO: { value: new THREE.Vector2() }, uHero: { value: new THREE.Vector2() }, uSpot: { value: V() }, uSpotK: { value: 0 }, uSpotR: { value: 3 }, uSeed: { value: 0 }, uPale: this.pale, uMood: this.mood, uGlowD: { value: this.glowD }, uB: { value: this.bases = Array.from({ length: B_MAX }, () => V()) } }, vertexShader: `varying vec2 vW; uniform vec2 uO; uniform float uR; void main(){ vec2 p = uO + position.xz * (uR * 1.35 + 1.); vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, .022, p.y, 1.); }`, fragmentShader: FLOOR }), -1);
     // mắt: rải đều quanh trời, to nhỏ xen nhau, không đè lên nhau
     const A = new Float32Array(EYES * 4), B = new Float32Array(EYES * 4), P = [], M = [], MC = []; for (let n = 0, tries = 0; n < 26 && tries < 4000; tries++) { const az = rand(TAU), el = Math.asin(rand(.10, .72)), w = n < 5 ? rand(.30, .46) : n < 13 ? rand(.13, .21) : rand(.055, .10), til = rand(-.38, .38), up = V(0, 1, 0), d = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), rt = V().crossVectors(up, d).normalize(), u2 = V().crossVectors(d, rt), ax = rt.multiplyScalar(-Math.cos(til)).addScaledVector(u2, Math.sin(til)), C = []; for (let i = -2; i <= 2; i++) C.push({ d: d.clone().addScaledVector(ax, i / 2.4 * w).normalize(), s: w * .30 }); if (C.some((c) => c.d.y < .03 || MC.some((q) => q.d.angleTo(c.d) < (q.s + c.s) * 1.25))) continue; MC.push(...C); M.push({ d, w, til }); n++; } P.push(...MC);
     for (let n = 0, tries = 0; n < EYES && tries < 14000; tries++) { const az = rand(TAU), el = Math.asin(Math.min(.98, rand() ** 2.1 * .95 + .05)), big = n < 20 ? rand(.080, .128) : n < 78 ? rand(.042, .070) : rand(.018, .036), d = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); if (P.some((q) => q.d.angleTo(d) < (q.s + big) * 1.06)) continue; if (Math.sin(el) < big * .55) continue; P.push({ d, s: big }); const R = rand(21, 30); A.set([d.x * R, d.y * R, d.z * R, big * R], n * 4); B.set([rand(-.42, .42) + (Math.random() < .5 ? 0 : .1), Math.random(), rand(0, .22), Math.random()], n * 4); this.n = ++n; }
@@ -90,13 +100,13 @@ export class Domain {
   /** Vực còn đang phủ: con quái đã tan vào đó nên chưa hiện lại. */
   get dark() { return this.on && !this.closing; }
   /** Mực bắt đầu loang từ điểm p. */
-  open(p, o = {}) { this.on = true; this.speed = o.speed ?? 1; this.pale.value = this.paleTo = 0; this.mouthT = -9; this.lookTo = null; this.closing = false; this.t = 0; this.eyeT = -9; this.shut = this.shutTo = 0; this.endT = -9; this.spotTo = 0; this.level = 0; this.R = 0; this.full = false; this.floor.material.uniforms.uO.value.set(p.x, p.z); this.look.copy(p).setY(1); const s = rand(50); this.shell.material.uniforms.uSeed.value = this.floor.material.uniforms.uSeed.value = s; this.world.haze(false); this.bases.forEach((b) => b.set(0, 0, 0)); }
+  open(p, o = {}) { this.on = true; this.speed = o.speed ?? 1; this.pale.value = this.paleTo = 0; this.mood.value = this.moodTo = 0; this.mouthT = -9; this.lookTo = null; this.closing = false; this.t = 0; this.eyeT = -9; this.shut = this.shutTo = 0; this.endT = -9; this.spotTo = 0; this.level = 0; this.R = 0; this.full = false; this.floor.material.uniforms.uO.value.set(p.x, p.z); this.look.copy(p).setY(1); const s = rand(50); this.shell.material.uniforms.uSeed.value = this.floor.material.uniforms.uSeed.value = s; this.world.haze(false); this.bases.forEach((b) => b.set(0, 0, 0)); }
   /** Trăm mắt cùng mở; mouths: thêm những cái miệng răng cưa. */
   wake(mouths = false) { this.eyeT = 0; this.endT = -9; if (mouths) this.mouthT = 0; }
   /** Nhắm hết mà vực vẫn còn. */
   sleep() { this.eyeT = this.mouthT = -9; }
-  /** Đổi nền: 0 đen đặc, 1 giấy sáng như tranh mực. dir: hướng quầng sáng. */
-  paper(k, dir, speed = 6) { this.paleTo = k; this.paleK = speed; if (dir) this.glowD.copy(dir).normalize(); }
+  /** Đổi nền: 0 đen đặc, 1 giấy sáng như tranh mực. dir: hướng quầng sáng. mood: tối bốn góc. */
+  paper(k, dir, speed = 6, mood = 0) { this.paleTo = k; this.paleK = speed; this.moodTo = mood; if (speed > 30) this.mood.value = mood; if (dir) this.glowD.copy(dir).normalize(); }
   /** Cột sáng rọi xuống điểm p, bán kính r. */
   spot(p, r = 3) { this.spotTo = 1; this.spotP = p; this.spotR = r; }
   /** Khép vực: mắt nhắm dần từng con, mực rút xuống chân trời. */
@@ -104,7 +114,7 @@ export class Domain {
   /** Dọn ngay lập tức. */
   kill() { this.on = this.closing = false; this.level = this.R = 0; this._apply(); this.world.veil(false); this.world.haze(true); this.full = false; }
   update(dt, hero) {
-    const w = this.world; if (!this.on) { if (this.k > .001) { this.k = damp(this.k, 0, 6, dt); w.voidK = shared.uVoid.value = this.k; if (this.k <= .001) w.voidK = shared.uVoid.value = shared.uPaper.value = 0; } return; } this.t += dt * this.speed; this.pale.value = damp(this.pale.value, this.paleTo, this.paleK, dt); if (this.eyeT > -5) this.eyeT += dt; if (this.mouthT > -5) this.mouthT += dt; if (this.endT > -5) this.endT += dt; this.shut = damp(this.shut, this.shutTo, this.shutTo ? 34 : 22, dt); this.spotK = damp(this.spotK, this.spotTo, 7, dt);
+    const w = this.world; if (!this.on) { if (this.k > .001) { this.k = damp(this.k, 0, 6, dt); w.voidK = shared.uVoid.value = this.k; if (this.k <= .001) w.voidK = shared.uVoid.value = shared.uPaper.value = 0; } return; } this.t += dt * this.speed; this.pale.value = damp(this.pale.value, this.paleTo, this.paleK, dt); this.mood.value = damp(this.mood.value, this.moodTo, this.paleK, dt); if (this.eyeT > -5) this.eyeT += dt; if (this.mouthT > -5) this.mouthT += dt; if (this.endT > -5) this.endT += dt; this.shut = damp(this.shut, this.shutTo, this.shutTo ? 34 : 22, dt); this.spotK = damp(this.spotK, this.spotTo, 7, dt);
     if (!this.closing) { this.R = this.t < 1.2 ? 46 * clamp(this.t / .62) ** 2.1 : 46; this.level = clamp((this.t - .34) / .62) ** 1.25; if (this.level >= 1 && !this.full) { this.full = true; w.veil(true); } }
     else if (this.endT > .55) { if (this.full) { this.full = false; w.veil(false); } const e = this.endT - .55; this.level = 1 - clamp(e / .60) ** 1.5; this.R = 46 * (1 - clamp((e - .42) / .55)) ** 1.8; if (e > 1.02) { this.kill(); return; } }
     this.k = damp(this.k, this.closing && this.endT > .6 ? 0 : clamp(this.t / .8), 9, dt); w.voidK = this.k; w.paleK = shared.uPaper.value = this.pale.value; shared.uVoid.value = this.k * (1 - this.pale.value); if (this.lookTo) this.look.lerp(this.lookTo, 1 - Math.exp(-6 * dt)); const f = this.floor.material.uniforms; f.uHero.value.set(hero.x, hero.z); if (this.spotP) { f.uSpot.value.set(this.spotP.x, this.spotP.z, 0); f.uSpotR.value = this.spotR; this.shaft.position.set(this.spotP.x, 0, this.spotP.z); this.shaft.scale.set(this.spotR, 34, this.spotR); } this._apply();

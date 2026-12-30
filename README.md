@@ -40,7 +40,7 @@ W A S D di chuyển. B / N thêm, bớt bù nhìn, hoặc bấm chuột xuống 
 | `src/world` | Sân đền, tường, cỏ, trời |
 | `src/hero` | Xương, IK, dáng, xương lò xo, vật liệu của cô bé |
 | `src/skills` | Chiêu thức: `base.js` khung chung, `normal.js` dạng thường, `night.js` dạng H |
-| `src/shadow` | Mọi thực thể bóng tối: tay, thân quái, rắn, vòng xoáy, vực mắt, xúc tu, quạ, độc nhãn, sói, thú mực, quỷ sừng nai, khói |
+| `src/shadow` | Mọi thực thể bóng tối: tay, thân quái, rắn, vòng xoáy, vực mắt, xúc tu, quạ, độc nhãn, sói, thú mực, quỷ sừng nai, đá nhọn và cây khô, khói |
 | `src/dummy` | Bù nhìn bất tử |
 | `src/title.js` | Bố cục ảnh chờ, đo từ ảnh gốc |
 | `models` | Mô hình GLB gốc, mở được bằng Blender |
