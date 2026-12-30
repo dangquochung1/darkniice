@@ -1,5 +1,5 @@
 """Tạc thân quái (khối nhiều thùy) và tiểu quỷ một mắt có chân xúc tu, đúng các bộ phận trong tranh 1.
-Chạy: python tools/make_demon.py assets/models/demon.glb
+Chạy: python tools/make_demon.py models/demon.glb
 """
 import sys, numpy as np
 from skimage.measure import marching_cubes

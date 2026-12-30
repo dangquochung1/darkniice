@@ -8,10 +8,15 @@ from bake_hero import texel_map, dilate, vnormals, cloth_depth
 from project_hero import proj, _zb, W, H, S
 t0 = time.time(); uvp, asmp, inp, outp, ld = sys.argv[1:6]; d = dict(np.load(uvp)); a = np.load(asmp); lab = a['lab'][d['src']]; tex = np.asarray(Image.open(inp).convert('RGB')).astype(np.float32) / 255; T = tex.shape[0]; ys, xs, P, N, F, w = texel_map(d, T); im = tex[::-1].copy(); c = im[ys, xs]; L = lab[F[:, 0]]; y = (P[:, 1] + .5) * 1.5; x = P[:, 0] * 1.5; z = P[:, 2] * 1.5; sm = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
 lum = c @ np.array([.3, .59, .11], np.float32); rb = c[:, 0] - c[:, 2]
+# ---- gầm hàm và cổ: tranh nhìn thẳng không thấy, tô da liền, tối dần dưới cằm
+pt_ = a['patch'][d['src']][F[:, 0]]; from scipy.spatial import cKDTree; Pm = np.stack([x, y, z], 1); cand = np.isin(L, (0, 2)) & ~pt_ & (y > 1.180) & (y < 1.300) & (np.abs(x) < .075) & (z > -.035); near_ = np.full(len(c), 9., np.float32); near_[cand] = cKDTree(a['v'][a['patch']]).query(Pm[cand])[0]
+gam = cand & ((near_ < .0085) | ((L == 2) & (y < 1.290) & (np.abs(x) < .064 - .5 * np.maximum(0, .03 - z)) & (z > .012))); co = cand & (L == 0) & (y > 1.185) & (y < 1.275) & (np.abs(x) < .056) & (rb > .045) & (c[:, 0] > .50) & ~gam; un = np.where(co, 1., sm((-N[:, 1] - .20) / .45) * sm((near_ - .004) / .010))[:, None]; sk_ = gam | co; c[sk_] = (np.array([.998, .938, .895], np.float32) * (1 - un) + np.array([.895, .770, .742], np.float32) * un)[sk_]; rb = c[:, 0] - c[:, 2]
 # ---- da: đầu, cổ, tay
 skin = sm((rb - .035) / .05) * sm((c[:, 0] - .55) / .15) * np.isin(L, (0, 2)) * (y > 1.10) * (np.abs(x) < .13) * (z > -.06); skin = np.maximum(skin, (L == 5).astype(np.float32)); tint = np.array([.880, .815, .835], np.float32); c = c * (1 - skin[:, None]) + (c * tint) * skin[:, None]
 # ---- tóc và bím: kéo phần chưa được chiếu tranh về cùng tông bạc tím nhạt
 hair = np.isin(L, (1, 2)) * (1 - skin) * sm((lum - .42) / .12); target = np.array([.800, .825, .885], np.float32); chroma = c - lum[:, None]; k = (hair * np.where(L == 1, .80, .45))[:, None]; tl = np.where(L == 1, .30 + lum * .74, lum * .97)[:, None]; c = c * (1 - k) + (target / (target @ np.array([.3, .59, .11], np.float32)) * tl) * k
+# ---- chóp tóc rủ xuống vai bị dính màu áo: trả về màu tóc trong bóng
+tipc = (L == 2) & (y < 1.272) & (np.hypot(x, z - .026) > .062) & ~gam & (skin < .3) & (lum < .60); c[tipc] = np.array([.66, .70, .80], np.float32)
 # ---- haori phía lưng và hông: lớp ngoài cùng trên y=0.42 phải là chàm
 back = sm((.12 - N[:, 2]) / .25) * np.isin(L, (0, 4)) * sm((y - .425) / .006) * (y < 1.235); teal = sm((c[:, 1] - c[:, 0] * 1.12) / .05) * sm((c[:, 1] * 1.12 - c[:, 2] + .02) / .06); navy = np.array([.185, .225, .400], np.float32); nl = navy @ np.array([.3, .59, .11], np.float32); lum = c @ np.array([.3, .59, .11], np.float32); done = np.zeros(len(c), np.float32)      # chỗ đã có tranh vẽ thì giữ nguyên
 for q_ in ('hero_b1_k.npy', 'hero_b2_k.npy'):
@@ -19,7 +24,7 @@ for q_ in ('hero_b1_k.npy', 'hero_b2_k.npy'):
     if os.path.exists(q_): done = np.maximum(done, np.load(q_)[ys, xs] / 255.)
 kb = (back * teal * (lum < .62) * (1 - done))[:, None]; c = c * (1 - kb) + navy * np.clip(.55 + lum[:, None] / nl * .30, .7, 1.5) * kb
 # ---- phần haori mà tranh không thấy (sườn, nách, mặt dưới tay áo): tô chàm cho liền với phần có tranh
-vm_ = (d['v'].astype(np.float64) + [0, .5, 0]) * 1.5; dep = cloth_depth(vm_, d['f'].astype(np.int64), lab); np.save(os.path.join(ld, 'layer.npy'), np.where(lab == 3, np.clip((dep - .004) / .010, 0, 1) * .13, np.clip((dep - .004) / .010, 0, 1) * np.clip(dep * 1.6, .012, .05)).astype(np.float32))      # web dùng để lớp trong không chọc ra trước lớp ngoài
+vm_ = (d['v'].astype(np.float64) + [0, .5, 0]) * 1.5; dep = cloth_depth(vm_, d['f'].astype(np.int64), lab); np.save(os.path.join(ld, 'layer.npy'), np.where(lab == 8, -1, np.where(lab == 3, np.clip((dep - .004) / .010, 0, 1) * .13, np.clip((dep - .004) / .010, 0, 1) * np.clip(dep * 1.6, .012, .05))).astype(np.float32))      # web dùng để lớp trong không chọc ra trước lớp ngoài; -1 là lọn tóc rời, viền mảnh hơn
 dt = (dep[F] * w).sum(1); lum = c @ np.array([.3, .59, .11], np.float32); rng = sm((y - .425) / .006) * (y < 1.225); front = np.maximum(sm((z - .085) / .02) * (np.abs(x) < .125), (y > 1.085) * (np.abs(x) < .100) * sm((z + .005) / .02)); outer = (L == 0) * sm((.016 - dt) / .008) * (1 - front); pit = np.isin(L, (0, 4)) * sm((lum - .24) / .08) * (1 - front) * sm((y - .60) / .02)
 kh = ((1 - done) * rng * np.maximum(outer, pit) * (skin < .2))[:, None]; c = c * (1 - kh) + np.array([.178, .215, .335], np.float32) * np.clip(1 + (lum[:, None] / nl - 1) * .10, .90, 1.10) * kh; print('haori tô lại', float((kh > .5).mean()))
 # ---- phần thân trước bị bím tóc che trong tranh: mượn màu đối xứng ở bên kia

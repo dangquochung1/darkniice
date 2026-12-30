@@ -45,7 +45,15 @@ Rồi mở `http://localhost:8080`. Cần trình duyệt có WebGL2 (Chrome, Edg
 | `src/shadow` | Bàn tay, thân quái, mắt, khói, hiệu ứng |
 | `src/dummy` | Bù nhìn bất tử |
 | `src/title.js` | Bố cục ảnh chờ, đo từ ảnh gốc |
+| `models` | Mô hình GLB gốc, mở được bằng Blender |
+| `assets` | Những gì trang web tải: mô hình đã nén, texture, phông chữ |
 | `tools` | Script tạo mô hình (Python, Blender) |
+
+Sửa file trong `models` xong thì chạy lệnh này để trang web nhận bản mới:
+
+```bash
+python3 tools/pack_models.py
+```
 
 Muốn chỉnh sát thương, hồi chiêu: `src/hero/skills.js`. Muốn chỉnh dáng: `src/hero/poses.js`.
 
@@ -53,7 +61,7 @@ Muốn chỉnh sát thương, hồi chiêu: `src/hero/skills.js`. Muốn chỉnh
 
 1. Tách cô bé khỏi ảnh gốc, vẽ lại dáng chữ A và mặt lưng bằng FLUX.2 klein 4B (Apache 2.0).
 2. Dựng khối 3D bằng TRELLIS.2 (MIT) và bản Turbo của Voyager (MIT).
-3. Bàn tay, bím tóc, mặt nạ, tay quái, thân quái và bù nhìn được tạc bằng code trong `tools` và `src`.
-4. Gắn xương và xuất GLB bằng Blender.
+3. Bàn tay, bím tóc, lọn tóc rời, mặt nạ, tay quái, thân quái và bù nhìn được tạc bằng code trong `tools` và `src`.
+4. Gắn xương và xuất GLB bằng Blender, rồi nén và gói thành JSON cho trang web.
 
 Thư viện: three.js (MIT). Phông chữ: Be Vietnam Pro, Charm (OFL). Ảnh gốc do người dùng cung cấp, thuộc về tác giả của nó.

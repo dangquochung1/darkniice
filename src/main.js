@@ -20,11 +20,26 @@ import { Tableau } from './title.js';
 import { Hud } from './ui/hud.js';
 
 const $ = (s) => document.querySelector(s), ui = $('#ui'), go = $('#go');
-const FILES = { hero: 'assets/models/hero.glb', mask: 'assets/models/mask.glb', hand: 'assets/models/hand.glb', hand_lo: 'assets/models/hand_lo.glb', demon: 'assets/models/demon.glb', sky: 'assets/tex/sky.webp', stone: 'assets/tex/stone.webp', heroTex: 'assets/tex/hero.webp', lidsTex: 'assets/tex/lids.webp' };
+// cỡ file (byte) chỉ dùng cho thanh tải
+const MODELS = { hero: 6734503, mask: 882747, hand: 332531, hand_lo: 85379, demon: 319607 };
+const TEXTURES = { sky: 'sky', stone: 'stone', heroTex: 'hero', lidsTex: 'lids' }, TEX_WEIGHT = { sky: 1, stone: 1, heroTex: 6, lidsTex: 1 };
+
+/** Mô hình GLB nằm trong file JSON (base64), do tools/pack_models.py tạo: trang chia sẻ công khai không phát file .glb. */
+async function fetchModel(name, onProgress) {
+  const r = await fetch(`assets/models/${name}.json`); if (!r.ok) throw new Error(`Không tải được mô hình ${name}: ${r.status}`);
+  const reader = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; onProgress(Math.min(.97, n / MODELS[name])); }
+  const bin = atob(JSON.parse(await new Blob(parts).text()).glb), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
 
 async function load(onProgress) {
-  const gl = new GLTFLoader(), tl = new THREE.TextureLoader(), out = {}, keys = Object.keys(FILES), got = {}, weight = { hero: 8, mask: 2, hand: 1, hand_lo: 1, demon: 1, sky: 1, stone: 1, heroTex: 6, lidsTex: 1 }; const total = keys.reduce((a, k) => a + weight[k], 0); const tick = () => onProgress(keys.reduce((a, k) => a + weight[k] * (got[k] || 0), 0) / total);
-  await Promise.all(keys.map(async (k) => { const u = FILES[k]; if (u.endsWith('.glb')) out[k] = await gl.loadAsync(u, (e) => { if (e.total) { got[k] = Math.min(.98, e.loaded / e.total); tick(); } }); else { const t = await tl.loadAsync(u); t.colorSpace = THREE.SRGBColorSpace; if (k.endsWith('Tex')) t.flipY = false; out[k] = t; } got[k] = 1; tick(); })); return out;
+  const gl = new GLTFLoader(), tl = new THREE.TextureLoader(), out = {}, got = {}, weight = { ...TEX_WEIGHT }; for (const k in MODELS) weight[k] = Math.max(.5, MODELS[k] / 8e5); const keys = Object.keys(weight), total = keys.reduce((a, k) => a + weight[k], 0);
+  const tick = (k, v) => { got[k] = v; onProgress(keys.reduce((a, q) => a + weight[q] * (got[q] || 0), 0) / total); };
+  await Promise.all(keys.map(async (k) => {
+    if (k in MODELS) out[k] = await gl.parseAsync(await fetchModel(k, (v) => tick(k, v)), ''); else { const t = await tl.loadAsync(`assets/tex/${TEXTURES[k]}.webp`); t.colorSpace = THREE.SRGBColorSpace; if (k.endsWith('Tex')) t.flipY = false; out[k] = t; }
+    tick(k, 1);
+  })); return out;
 }
 
 async function main() {

@@ -52,6 +52,7 @@ void main(){
     col = vec3(texture2D(tSrc, uv - k).r, texture2D(tSrc, uv).g, texture2D(tSrc, uv + k).b);
     for (int i = 1; i < 5; i++) { col += texture2D(tSrc, uv - k * float(i) * 1.6).rgb; } col /= 5.0;
   } else col = texture2D(tSrc, uv).rgb;
+  float keep = 1. - clamp(texture2D(tSrc, uv).a, 0., 1.);      // nhân vật ghi alpha 0: giữ màu gốc của áo và da
   if (!(dot(col, col) < 1e6)) col = vec3(0.0);
   col += texture2D(tBloom, uv).rgb * uBloom;
   col = aces(col * 1.02);
@@ -62,7 +63,7 @@ void main(){
   // đưa vùng xám về dải xanh thép đo từ tranh gốc; da, vàng, đỏ (tông ấm) và màu đã đậm thì giữ nguyên
   g = dot(col, vec3(0.299, 0.587, 0.114)); float tn = sqrt(clamp(g, 0., 1.)); vec3 st = vec3(.30 + .58 * tn, 0., 2.35 - 1.42 * tn); st.g = (1. - .299 * st.r - .114 * st.b) / .587;
   float hi = max(col.r, max(col.g, col.b)), sa = (hi - min(col.r, min(col.g, col.b))) / (hi + 1e-4), warm = smoothstep(.0, .10, (col.r - col.b) / (hi + 1e-4));
-  col = mix(col, g * st, .55 * clamp(1. - sa / ((st.b - st.r) / st.b), 0., 1.) * (1. - warm));
+  col = mix(col, g * st, .55 * clamp(1. - sa / ((st.b - st.r) / st.b), 0., 1.) * (1. - warm) * (1. - .82 * keep));
   // bóng tối bò vào từ rìa màn hình như mực loang
   vec2 q = (uv - .5) * vec2(asp, 1.0); float r = length(q);
   float n = fbm(q * 3.5 + vec2(uTime * .06, -uTime * .09));

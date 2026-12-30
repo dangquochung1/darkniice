@@ -1,5 +1,5 @@
 """Tạc bàn tay quái (tay phải, úp xuống, ngón hướng +Z) bằng SDF, gắn xương từng đốt và xuất GLB.
-Chạy: python tools/make_hand.py assets/models/hand.glb
+Chạy: python tools/make_hand.py models/hand.glb
 """
 import sys, numpy as np
 from skimage.measure import marching_cubes

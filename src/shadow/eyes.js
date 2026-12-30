@@ -14,19 +14,22 @@ export class EyeField {
       fragmentShader: /* glsl */`varying vec2 vP; varying vec4 vB, vC; // vB: open, lookx, looky, glow
         void main(){
           float open = vB.x, r = length(vP); vec2 p = vP;
-          float lidU = open * 1.12 * sqrt(max(0., 1. - p.x * p.x * .82)), lidD = open * 1.02 * sqrt(max(0., 1. - p.x * p.x * .90));
+          float x2 = p.x * p.x, almond = smoothstep(.80, .50, open);      // mở nửa chừng thì khóe mắt nhọn lại
+          float lidU = open * 1.12 * mix(sqrt(max(0., 1. - x2 * .82)), max(0., 1.08 - x2), almond), lidD = open * 1.02 * mix(sqrt(max(0., 1. - x2 * .90)), max(0., 1.02 - x2), almond);
           float slit = smoothstep(.05, -.03, p.y - lidU) * smoothstep(.05, -.03, -p.y - lidD) * step(.01, open);
           float ball = smoothstep(1.0, .93, r) * slit;
           vec2 look = vB.yz; float pr = length(p - look * .34);
           float pup = smoothstep(.245, .205, pr); float ring = smoothstep(.10, .0, abs(pr - .235));
-          vec3 col = mix(vec3(.50,.70,.84), vec3(.80,.94,1.02), smoothstep(1., .25, r - look.y * .1));
+          vec3 col = mix(vec3(.30,.50,.68), vec3(.56,.77,.92), smoothstep(1., .30, r - look.y * .1));
           col *= .86 + .14 * smoothstep(-.9, .6, p.y); col = mix(col, vec3(.35,.52,.68), ring * .45);
           col = mix(col, vec3(.006,.012,.022), pup); col = mix(col, vec3(.10,.17,.25), smoothstep(.10,.03,pr) * .8);
           col *= 1. + vB.w * 1.1 * (1. - pup);
           col = mix(col, vec3(.42,.62,.76), smoothstep(.10, -.02, lidU - p.y) * .45);
           float halo = smoothstep(1.5, .92, r) * .92 * smoothstep(0., .25, open + .12);
-          float a = max(ball, halo * vC.w) * vC.z;
-          vec3 c = mix(vec3(.008,.014,.027), col, ball); if (a < .01) discard; gl_FragColor = vec4(c, a);
+          // hốc mắt: vành tối sát tròng, rồi mí dưới xám xanh như trong tranh
+          vec2 e = vec2(p.x * 1.02, (p.y + .13) * .93); float er = length(e), lid = smoothstep(1.06, 1.13, r) * smoothstep(1.36, 1.27, er) * smoothstep(.55, -.35, p.y + abs(p.x) * .25) * smoothstep(.9, 1., vC.w) * smoothstep(.05, .5, open);
+          float a = max(ball, max(halo * vC.w, lid * .95)) * vC.z;
+          vec3 c = mix(mix(vec3(.008,.014,.027), vec3(.034,.070,.104) * (.8 + .5 * smoothstep(1.30, 1.16, er)), lid), col, ball); if (a < .01) discard; gl_FragColor = vec4(c, a);
         }`,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; scene.add(this.mesh);

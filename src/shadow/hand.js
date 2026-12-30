@@ -27,11 +27,11 @@ const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3
 export class ShadowHand {
   constructor(sys, src, lod) {
     this.sys = sys; this.lod = lod; this.obj = SkeletonUtils.clone(src); this.root = new THREE.Group(); this.root.add(this.obj); this.mat = shadowMaterial({ ao: true, rim: .62, scale: 1 }); this.bones = {};
-    this.obj.traverse((o) => { if (o.isMesh) { o.material = this.mat; o.frustumCulled = false; o.castShadow = lod === 'hi'; this.mesh = o; } if (o.isBone) { this.bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
+    this.obj.traverse((o) => { if (o.isMesh) { o.material = this.mat; o.frustumCulled = false; o.castShadow = lod !== 'lo'; this.mesh = o; } if (o.isBone) { this.bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
     this.armMat = armMaterial({ rim: .55 }); this.arm = new THREE.Mesh(sys.tube[lod], this.armMat); this.arm.frustumCulled = false; this.arm.castShadow = false;
     sys.scene.add(this.root, this.arm); this.cur = new Float32Array(18); this.tgt = new Float32Array(18); this.anchor = new THREE.Vector3(); this.anchorTan = new THREE.Vector3(0, 1, 0); this.pos = new THREE.Vector3(); this.quat = new THREE.Quaternion(); this.prev = new THREE.Vector3(); this.reset();
   }
-  reset() { this.side = 1; this.scale = 1; this.seed = Math.random() * 100; this.dis = 1; this.disTo = 0; this.disK = 8; this.twitch = .05; this.poseK = 14; this.armOn = true; this.armR = 1.9; this.armTension = .42; this.smoke = 1; this.fade = 1; this.flash = 0; this.auto = null; this.busy = true; this.setPose('limp', 1e3); this.cur.set(this.tgt); this.root.visible = this.arm.visible = false; this._emit = 0; this._fresh = true; this.ttl = 7; this.slim = .94; }
+  reset() { this.side = 1; this.scale = 1; this.seed = Math.random() * 100; this.dis = 1; this.disTo = 0; this.disK = 8; this.twitch = .05; this.poseK = 14; this.armOn = true; this.armR = 1.9; this.armTension = .42; this.smoke = 1; this.fade = 1; this.flash = 0; this.auto = null; this.busy = true; this.setPose('limp', 1e3); this.cur.set(this.tgt); this.root.visible = this.arm.visible = false; this._emit = 0; this._fresh = true; this.ttl = 7; this.slim = .94; this.armDir = null; }
   setPose(name, k = 14) {
     const p = typeof name === 'string' ? POSES[name] : name; for (let i = 0; i < 4; i++) { for (let j = 0; j < 3; j++) this.tgt[i * 4 + j] = p.f[i][j]; this.tgt[i * 4 + 3] = p.lat ? p.lat[i] : SPREAD[i] * (p.s - 1); }
     this.th = this.th || new Float32Array(4); this.thT = p.th; this.poseK = k; if (k > 500) this.th.set(p.th); return this;
@@ -56,17 +56,32 @@ export class ShadowHand {
     const u = this.mat.uniforms, a = this.armMat.uniforms; u.uDissolve.value = a.uDissolve.value = this.dis; u.uFade.value = a.uFade.value = this.fade; this.flash = damp(this.flash, 0, 9, dt); u.uFlash.value = a.uFlash.value = this.flash;
     if (this.armOn) {
       const S = this.scale; _z.set(0, 0, 1).applyQuaternion(this.quat); _y.set(0, 1, 0).applyQuaternion(this.quat); a.uP3.value.copy(this.pos).addScaledVector(_z, -.80 * S); const L = a.uP3.value.distanceTo(this.anchor);
-      a.uP0.value.copy(this.anchor); a.uP1.value.copy(this.anchor).addScaledVector(this.anchorTan, L * this.armTension); a.uP2.value.copy(a.uP3.value).addScaledVector(_z, -L * this.armTension * .9); a.uUp.value.copy(_y); a.uR1.value = .222 * S * this.slim; a.uR0.value = .222 * S * this.armR; a.uLen.value = L / S;
+      a.uP0.value.copy(this.anchor); a.uP1.value.copy(this.anchor).addScaledVector(this.anchorTan, L * this.armTension); a.uP2.value.copy(a.uP3.value).addScaledVector(this.armDir ?? _z, -L * this.armTension * .9); a.uUp.value.copy(_y); a.uR1.value = .222 * S * this.slim; a.uR0.value = .222 * S * this.armR; a.uLen.value = L / S;
     }
     const sp = this._fresh ? 0 : _p.copy(this.pos).sub(this.prev).length() / Math.max(dt, 1e-3); this.prev.copy(this.pos); this._fresh = false; this.speed = sp;
     if (this.sys.smoke && this.smoke > 0 && this.dis < .8) { this._emit += dt * (2 + Math.min(sp, 14) * 2.2) * this.smoke; while (this._emit > 1) { this._emit--; const S = this.scale; _p.set(rand(-.35, .35), rand(-.1, .1), rand(-.7, 1.1)).multiplyScalar(S).applyQuaternion(this.quat).add(this.pos); this.sys.smoke.puff(_p.x, _p.y, _p.z, { s0: .28 * S, s1: .95 * S, life: rand(.45, .95), a: .5, vx: rand(-.2, .2), vy: rand(.1, .5), vz: rand(-.2, .2) }); } }
   }
 }
 
+/** Bản bàn tay ngón thon: co các ngón về trục xương ngay trên lưới gốc rồi tính lại pháp tuyến, nên ngón tách nhau mà không méo sáng. */
+function slender(src, thin) {
+  const out = SkeletonUtils.clone(src); out.traverse((o) => {
+    if (!o.isSkinnedMesh) return; const g = o.geometry = o.geometry.clone(), P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, name = o.skeleton.bones.map((b) => b.name), head = {}; o.skeleton.boneInverses.forEach((m, i) => { head[name[i]] = new THREE.Vector3().setFromMatrixPosition(_m.copy(m).invert()); });
+    const chain = {}; for (const f of [...FINGERS, 'thumb']) { const h = [1, 2, 3].map((k) => head[f + k]); chain[f] = [...h, h[2].clone().addScaledVector(_x.copy(h[2]).sub(h[1]), .9)]; }
+    const p = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3(), ln = new THREE.Line3();
+    for (let i = 0; i < P.count; i++) {
+      const w = {}; for (let k = 0; k < 4; k++) { const m = name[SI.getComponent(i, k)]?.match(/^(index|middle|ring|pinky|thumb)(\d)$/); if (m) w[m[1]] = (w[m[1]] || 0) + SW.getComponent(i, k) * (m[1] === 'thumb' && m[2] === '1' ? .35 : 1); }
+      const f = Object.keys(w).sort((a, b) => w[b] - w[a])[0]; if (!f || w[f] < .02) continue; p.fromBufferAttribute(P, i); let bd = 1e9; for (let k = 0; k < 3; k++) { ln.set(chain[f][k], chain[f][k + 1]).closestPointToPoint(p, true, q); const d = q.distanceToSquared(p); if (d < bd) { bd = d; c.copy(q); } }
+      const e = clamp(w[f]), k = 1 + (thin - 1) * e * e * (3 - 2 * e); p.sub(c).multiplyScalar(k).add(c); P.setXYZ(i, p.x, p.y, p.z);
+    }
+    g.deleteAttribute('normal'); g.computeVertexNormals();
+  }); return out;
+}
+
 export class HandSystem {
   constructor(scene, hi, lo, smoke) {
-    this.scene = scene; this.src = { hi, lo }; this.smoke = smoke; this.all = []; this.tube = {}; this.time = 0;
-    for (const [k, n, m] of [['hi', 30, 14], ['lo', 14, 8]]) { const pos = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const a = j / m * Math.PI * 2; pos.push(Math.cos(a), Math.sin(a), i / n); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); this.tube[k] = g; }
+    this.scene = scene; this.src = { hi, lo, thin: slender(hi, .64) }; this.smoke = smoke; this.all = []; this.tube = {}; this.time = 0;
+    for (const [k, n, m] of [['hi', 30, 14], ['lo', 14, 8]]) { const pos = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const a = j / m * Math.PI * 2; pos.push(Math.cos(a), Math.sin(a), i / n); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); this.tube[k] = g; } this.tube.thin = this.tube.hi;
   }
   get(o = {}) { const lod = o.lod ?? 'hi'; let h = this.all.find((x) => !x.busy && x.lod === lod); if (!h) { h = new ShadowHand(this, this.src[lod], lod); this.all.push(h); } h.reset(); Object.assign(h, { side: o.side ?? 1, scale: o.scale ?? 1 }); if (o.pose) h.setPose(o.pose, 1e3), h.cur.set(h.tgt); return h; }
   update(dt) { this.time += dt; for (const h of this.all) if (h.busy) h.update(dt, this.time); }
