@@ -27,7 +27,7 @@ export class Hero {
       const all = []; maskGltf.scene.traverse((o) => { if (o.isMesh) all.push(o); }); for (const o of all) { const k = o.material.name; o.material = M[k]; o.castShadow = k !== 'glow'; o.frustumCulled = false; o.renderOrder = k === 'glow' ? 5 : 3; if (k === 'glow') this.maskEyes = o; if (k === 'mask') { const l = new THREE.Mesh(o.geometry, line); l.frustumCulled = false; l.renderOrder = 3; o.parent.add(l); } } this.mask.add(maskGltf.scene);
     }
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = Math.PI; this.wantYaw = Math.PI; this.speed = 0; this.grounded = true; this.jumps = 0; this.phase = 0; this.moving = false; this.turn = 0; this.time = 0;
-    this.v = new Float32Array(N); this.b = new Float32Array(N); this.c = new Float32Array(N); this.clip = null; this.clipT = 0; this.clipW = 0; this.old = null; this.lock = 0; this.root_ = 0; this.dis = 0; this.disTo = 0; this.hidden = false; this.pose = 'normal'; this.wRef = 0; this.wPup = 0; this.wAir = 0; this.wRun = 0; this.wDash = 0; this.dashing = false; this.noGrav = 0; this.hist = []; this.blink = 2; this.lean = 0; this.maxSpeed = 4.7; this.float = 0; this.onStep = null; this.onLand = null;
+    this.v = new Float32Array(N); this.b = new Float32Array(N); this.c = new Float32Array(N); this.clip = null; this.clipT = 0; this.clipW = 0; this.old = null; this.lock = 0; this.root_ = 0; this.dis = 0; this.disTo = 0; this.hidden = false; this.pose = 'normal'; this.wRef = 0; this.wPup = 0; this.wAir = 0; this.wRun = 0; this.wDash = 0; this.dashing = false; this.noGrav = 0; this.hist = []; this.blink = 2; this.lean = 0; this.maxSpeed = 4.7; this.sink = 0; this.sinkTo = 0; this.glide = 0; this.onStep = null; this.onLand = null;
   }
   bone(n) { return this.rig.bones[n].o; }
   bonePos(n, out) { return out.setFromMatrixPosition(this.bone(n).matrixWorld); }
@@ -38,7 +38,8 @@ export class Hero {
   face(yaw, k = 99) { this.wantYaw = yaw; if (k >= 99) this.yaw = yaw; }
   /** axis: hướng đi trong thế giới {x,z,any}. */
   move(dt, ax, control) {
-    const want = control && ax.any && !this.busy ? this.maxSpeed : 0; const mvx = want ? ax.x * want : 0, mvz = want ? ax.z * want : 0; const k = this.grounded ? (want ? 11 : 9) : 3.2;
+    // glide > 0: đang lướt trong bóng, đi nhanh và bẻ lái gắt hơn chạy thường
+    const want = control && ax.any && (this.glide || !this.busy) ? this.glide || this.maxSpeed : 0; const mvx = want ? ax.x * want : 0, mvz = want ? ax.z * want : 0; const k = this.glide ? 15 : this.grounded ? (want ? 11 : 9) : 3.2;
     if (!this.dashing) { this.vel.x = damp(this.vel.x, mvx + (this.push ? this.push.x : 0), k, dt); this.vel.z = damp(this.vel.z, mvz + (this.push ? this.push.z : 0), k, dt); }
     if (this.push) { this.push.multiplyScalar(Math.exp(-8 * dt)); if (this.push.lengthSq() < .01) this.push = null; }
     if (want) this.wantYaw = Math.atan2(ax.x, ax.z); const py = this.yaw; this.yaw = dampAngle(this.yaw, this.wantYaw, this.busy ? 18 : 12, dt); this.turn = damp(this.turn, clamp(wrapPi(this.yaw - py) / Math.max(dt, 1e-3) * .16, -1, 1), 8, dt);
@@ -53,7 +54,8 @@ export class Hero {
     idle(v, t); if (this.wRun > .002) mix(v, run(this.b, this.phase, Math.min(sp, 1), this.turn), this.wRun); if (this.wPup > .002) { puppet(this.b, t); const l = Math.min(sp, 1); this.b[L.hipR] += .30 * l; this.b[L.hd] -= .18 * l; this.b[L.RH + 2] -= .7 * l; this.b[L.LH + 2] -= .7 * l; mix(v, this.b, this.wPup); } if (this.wRef > .002) mix(v, ref(this.b, t), this.wRef); if (this.wAir > .002) mix(v, air(this.b, this.vel.y, t), this.wAir * (1 - this.wPup * .7)); if (this.wDash > .002) mix(v, dash(this.b, 1), this.wDash);
     const mv = this.wRun * .92; if (this.old) { this.old.w -= dt / this.old.c.out; if (this.old.w <= 0) this.old = null; else this.old.c.apply(v, this.old.t, this.old.w, mv); }
     if (this.clip) { const c = this.clip; this.clipT += dt * this.clipSpeed; const end = this.clipT >= c.dur; this.clipW = end ? this.clipW - dt / c.out : Math.min(1, this.clipW + dt / c.in); if (end && this.clipW <= 0) this.clip = null; else c.apply(v, Math.min(this.clipT, c.dur), clamp(this.clipW), Math.max(mv, this.wAir)); }
-    this.rig.apply(v); this.root.position.copy(this.pos); this.root.position.y += this.wPup * .16 * (1 - this.wAir); this.root.rotation.y = this.yaw; this.dis = damp(this.dis, this.disTo, 16, dt); heroUniforms.uDis.value = this.dis; heroUniforms.uTimeH.value = t; this.root.visible = !this.hidden && this.dis < .98; this.mask.visible = this.root.visible; this.root.updateMatrixWorld(true); this.springs.update(dt);
+    this.sink += clamp(this.sinkTo - this.sink, -dt / .13, dt / .16); const sk = this.sink; heroUniforms.uClipY.value = sk > .001 ? this.pos.y + .015 : -99;
+    this.rig.apply(v); this.root.position.copy(this.pos); this.root.position.y += this.wPup * .16 * (1 - this.wAir) - sk * sk * (3 - 2 * sk) * 1.62; this.root.rotation.y = this.yaw; this.dis = damp(this.dis, this.disTo, 16, dt); heroUniforms.uDis.value = this.dis; heroUniforms.uTimeH.value = t; this.root.visible = !this.hidden && this.dis < .98 && sk < .995; this.mask.visible = this.root.visible; this.root.updateMatrixWorld(true); this.springs.update(dt);
     this._face(dt);
     this._mask(dt); this.hist.push(new Float32Array(v)); if (this.hist.length > 40) this.hist.shift();
   }

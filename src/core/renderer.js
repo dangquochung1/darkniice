@@ -60,7 +60,7 @@ void main(){
   // khung hình va chạm kiểu anime: đen trắng đảo ngược, mép cắt sắc
   if (uImpact > .001) { float g = dot(col, vec3(.299, .587, .114)), n = vn(q * 40.) - .5, w = .035, lum = smoothstep(.60 - w, .60 + w, g + n * .10); col = mix(col, mix(vec3(.965, .985, 1.), vec3(.03, .045, .09), lum), uImpact); }
   col += uFlash * vec3(.80, .92, 1.) * (1. - uImpact);
-  col = mix(col, vec3(.03, .045, .08), uFade);
+  col = mix(col, vec3(.010, .013, .022), uFade);
   gl_FragColor = vec4(clamp(col, 0., 1.) + (h21(uv * uRes + fract(uTime) * 91.7) - .5) / 255., 1.);
 }`;
 

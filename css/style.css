@@ -30,16 +30,11 @@ kbd{display:inline-block;min-width:1.55em;padding:0 .38em;font:600 .82em/1.55 "B
 #ui.idle .play{opacity:0}
 
 /* ---- tâm trạng quái */
-#mood{position:absolute;left:22px;top:18px;display:flex;gap:14px;align-items:center;padding:10px 58px 11px 14px;background:linear-gradient(90deg,#070d18e8,#070d18c4 78%,#070d1800);max-width:460px}
-#mood svg{width:62px;flex:none}#mood .w{fill:#cfeaf6}#mood .p{fill:var(--ink)}#mood .d{fill:#33536b}
-#mood[data-m=doi] .w{fill:#f0d9d6}#mood[data-m=doi] .p{fill:var(--seal)}#mood[data-m=cuong] .w{fill:#fff}#mood[data-m=cuong] .d{fill:#fff}
-#mood span,#mood small{display:block;font-size:13px;color:#b7cfda}#mood b{font:700 30px/1.05 Charm,serif;color:#fff}
-#mood.pop svg{animation:blink .45s}@keyframes blink{40%{transform:scaleY(.06)}}
 
 /* ---- chuỗi đòn, tên chiêu */
 #combo{position:absolute;right:26px;top:43%;text-align:right;opacity:0;transition:opacity .3s;text-shadow:0 0 10px #070d18,0 2px 3px #070d18}#combo.on{opacity:1}#combo b{display:block;font:700 76px/.9 Charm,serif;color:#fff}#combo span{font-weight:600}#combo.hit b{animation:pop .16s}@keyframes pop{0%{transform:scale(1.35)}}
-#cast{position:absolute;left:0;right:0;bottom:176px;text-align:center;opacity:0;text-shadow:0 0 18px #070d18,0 0 6px #070d18,0 2px 2px #070d18}#cast span{font:700 clamp(38px,4.6vw,62px)/1 Charm,serif;color:#fff}#cast i{display:inline-block;margin-left:16px;padding:2px 12px 3px;background:var(--seal);font-style:normal;font-weight:600;font-size:15px;text-shadow:none;vertical-align:12px}
-#cast.go{animation:cast 1.35s both}@keyframes cast{0%{opacity:0;transform:scale(1.25);letter-spacing:.18em}14%{opacity:1;transform:none;letter-spacing:0}75%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+#cast{position:absolute;left:clamp(18px,3vw,54px);bottom:128px;text-align:left;opacity:0;text-shadow:0 0 18px #070d18,0 0 6px #070d18,0 2px 2px #070d18}#cast span{font:700 clamp(38px,4.6vw,62px)/1 Charm,serif;color:#fff}#cast i{display:inline-block;margin-left:16px;padding:2px 12px 3px;background:var(--seal);font-style:normal;font-weight:600;font-size:15px;text-shadow:none;vertical-align:12px}
+#cast.go{animation:cast 1.35s both}@keyframes cast{0%{opacity:0;transform:translateX(-26px);letter-spacing:.16em}14%{opacity:1;transform:none;letter-spacing:0}75%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
 #toast,#decoy{position:absolute;left:50%;transform:translate(-50%,10px);padding:7px 18px;background:#070d18d9;font-size:15px;opacity:0;transition:.3s;white-space:nowrap}#toast{top:22px;color:var(--sky);font-weight:600}#decoy{bottom:142px;font-size:14px}#toast.on,#decoy.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---- lá bùa chiêu */
@@ -70,7 +65,7 @@ dl{margin:4px 0 8px;font-size:14px}dl div{display:flex;justify-content:space-bet
 dialog{position:fixed;inset:0;margin:auto;width:min(860px,94vw);height:fit-content;max-height:92vh;overflow:auto;border:0;padding:26px 30px 24px;background:#081120f7;color:var(--paper)}dialog::backdrop{background:#04080fa6}
 dialog h2{font:700 38px/1 Charm,serif;margin-bottom:14px}dialog h3{font-size:15px;color:var(--sky);margin-top:12px}dialog h3:first-child{margin-top:4px}dialog p{font-size:14.5px;color:#d3e2ea}.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:30px}
 table{border-collapse:collapse;font-size:14.5px}th{text-align:left;white-space:nowrap;padding:6px 16px 6px 0;vertical-align:top;color:#fff}td{padding:6px 0;color:#d3e2ea}tr+tr{border-top:1px solid #21384d}#help>button{display:block;min-width:130px;min-height:42px;margin:18px 0 0 auto;font-size:15px}
-.cinema #panel,.cinema #tools,.cinema #bar,.cinema #mood,.cinema #decoy{opacity:0;transition:opacity .15s}#panel,#tools,#bar,#mood{transition:opacity .4s}
+.cinema #panel,.cinema #tools,.cinema #bar,.cinema #decoy{opacity:0;transition:opacity .15s}#panel,#tools,#bar,#mood{transition:opacity .4s}
 @media(max-width:1000px){#panel{width:232px}.row{flex-wrap:wrap}.ofuda{width:54px;height:84px}.ofuda svg{left:9px;width:36px}.ofuda b{top:46px}.ofuda small{font-size:9px}#mood small{display:none}#tools{bottom:134px}#decoy{bottom:180px}}
 @media(max-width:720px){.cols{grid-template-columns:1fr}#panel dl,#panel .tog,#panel .pick{display:none}.ofuda{width:44px}.ofuda svg{left:7px;width:30px}.gap{width:2px}#skills{gap:3px}}
-@media(prefers-reduced-motion:reduce){.ofuda,.ofuda.ready,#mood.pop svg{animation:none}}
+@media(prefers-reduced-motion:reduce){.ofuda,.ofuda.ready{animation:none}}

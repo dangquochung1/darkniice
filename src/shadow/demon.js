@@ -64,7 +64,7 @@ export class Demon {
   setMode(m, o) {
     if (m === this.mode) return; this.mode = m; const w = this.want; const set = (x, y, z, s, d, e, k, sx = 0, sy = 0) => { w.off.set(x, y, z); w.scale = s; w.dis = d; w.eyes = e; w.k = k; w.sx = sx; w.sy = sy; };
     if (m === 'hidden') set(0, 1.2, -.6, .15, 1, 0, 4); else if (m === 'lurk') set(-.10, 1.60, -.88, .36, .10, 6, 6, .90, .10); else if (m === 'fight') set(0, 1.90, -1.20, .49, .0, 7, 8, 1.78, .52);
-    else if (m === 'loom') set(...(o?.off ?? [-.9, 4.1, -1.9]), o?.scale ?? 1.06, 0, 8, 2.2); else if (m === 'ult') set(0, 5.4, -3.6, 2.7, 0, 8, 4); else if (m === 'possess') set(0, 2.15, -.95, .68, 0, 8, 6, 1.95, .55);
+    else if (m === 'loom') set(...(o?.off ?? [-.9, 4.1, -1.9]), o?.scale ?? 1.06, 0, 8, 2.2); else if (m === 'watch') set(-.05, 1.50, -.95, .26, .0, 6, 8, 1.12, -.12); else if (m === 'sunk') set(0, -1.1, -.35, .22, 1, 0, 9); else if (m === 'ult') set(0, 5.4, -3.6, 2.7, 0, 8, 4); else if (m === 'possess') set(0, 2.15, -.95, .68, 0, 8, 6, 1.95, .55);
   }
   /** Đặt mắt và răng đúng chỗ trong tranh khi hiện nguyên hình: cam và các tia d tính trong không gian thân. */
   setFace(cam, eyes, drops, snap) {

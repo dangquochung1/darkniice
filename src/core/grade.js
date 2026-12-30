@@ -23,7 +23,10 @@ vec3 grade(vec3 x){
 THREE.ShaderChunk.common = THREE.ShaderChunk.common + GRADE;
 THREE.ShaderChunk.tonemapping_fragment = 'gl_FragColor.rgb = grade(gl_FragColor.rgb);';
 
-/** ShaderMaterial của game: tự thêm bước ghi màu cuối vào cuối hàm main. */
+/** 0 ngoài sân, 1 khi ở trong vực tối: bỏ phần nâng sáng của vùng tối để màu đen ra đen thật. */
+export const voidUniform = { uVoid: { value: 0 } };
+
+/** ShaderMaterial của game: tự thêm bước ghi màu cuối vào cuối hàm main. raw: màu trong shader đã là màu hiển thị, giữ nguyên. */
 export class FxMaterial extends THREE.ShaderMaterial {
-  constructor(o) { const f = o.fragmentShader, i = f.lastIndexOf('}'); super({ ...o, uniforms: { ...o.uniforms, ...noiseUniform }, fragmentShader: (f.includes('#include <common>') ? '' : GRADE) + f.slice(0, i) + '\n  gl_FragColor.rgb = grade(gl_FragColor.rgb);\n}' }); }
+  constructor({ raw = false, ...o }) { const f = o.fragmentShader, i = f.lastIndexOf('}'); super({ ...o, uniforms: { ...o.uniforms, ...noiseUniform, ...voidUniform }, fragmentShader: (f.includes('#include <common>') ? '' : GRADE) + (/uniform [^;]*\buVoid\b/.test(f) ? '' : 'uniform float uVoid;\n') + f.slice(0, i) + (raw ? '' : '\n  gl_FragColor.rgb = grade(gl_FragColor.rgb); gl_FragColor.rgb = max(gl_FragColor.rgb - uVoid * vec3(.028, .058, .088), 0.);') + '\n}' }); }
 }

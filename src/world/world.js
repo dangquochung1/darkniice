@@ -32,7 +32,7 @@ export class World {
     this.scene = scene; this.time = { value: 0 }; this.gloom = { value: 0 };
     this.root = new THREE.Group(); scene.add(this.root);
     scene.fog = new THREE.FogExp2(HORIZON.getHex(), 0.0125);
-    this.walls = [];
+    this.walls = []; this.voidK = 0; this.hazes = []; this.veiled = this.hazeOff = false;
     this._sky(tex.pano); this._lights(); this._ground(tex.stone); this._grass(); this._walls(); this._torii(); this._lanterns(); this._tree(); this._posts(); this._petals(); this._mist(); this._hills();
   }
 
@@ -279,7 +279,7 @@ export class World {
     const A = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const a = i / N * TAU + rr(-.2, .2), r = rr(17, 30); A.set([Math.cos(a) * r, rr(.2, 1.4), Math.sin(a) * r, rnd()], i * 4); } g.setAttribute('aP', new THREE.InstancedBufferAttribute(A, 4)); g.instanceCount = N;
     const m = new FxMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: this.time, uGloom: this.gloom }, vertexShader: /* glsl */`attribute vec4 aP; uniform float uTime; varying vec2 vUv; varying float vS; void main(){ vUv = uv; vS = aP.w; vec3 c = aP.xyz; float a = uTime * .008 * (aP.w > .5 ? 1. : -1.); c.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * c.xz; vec4 mv = viewMatrix * vec4(c, 1.); mv.xy += position.xy * vec2(15. + aP.w * 9., 3.6 + aP.w * 2.4); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: NOISE + /* glsl */`varying vec2 vUv; varying float vS; uniform float uTime, uGloom; void main(){ vec2 p = vUv - .5; float n = fbm(vUv * vec2(3.5, 1.6) + vec2(uTime * .02 + vS * 10., vS * 7.)); float a = smoothstep(.5, .05, length(p * vec2(1., 1.05))) * smoothstep(.22, .72, n) * .42; gl_FragColor = vec4(mix(vec3(.80,.90,.94), vec3(.05,.10,.16), uGloom * .9), a); }` });
-    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; this.root.add(mesh);
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; this.root.add(mesh); this.hazes.push(mesh);
   }
 
   /** Dải núi và rừng thông mờ dần trong sương để cảnh có chiều sâu. */
@@ -297,7 +297,12 @@ export class World {
   update(dt, focus) {
     this.time.value += dt; const t = this.time.value; const f = .86 + Math.sin(t * 9) * .05 + Math.sin(t * 23.7) * .05; this.glowMat.color.setRGB(.9 * f, 2.0 * f, 2.6 * f);
     if (focus) { this.sun.target.position.set(focus.x * .6, 0, focus.z * .6); this.sun.position.set(5 + focus.x * .6, 15, -17 + focus.z * .6); }
-    const g = this.gloom.value; this.hemi.intensity = lerp(1.75, .62, g); this.sun.intensity = lerp(2.1, .75, g); this.scene.fog.color.copy(HORIZON).lerp(_dark, g * .92);
+    const g = this.gloom.value; this.hemi.intensity = lerp(1.75, .62, g); this.sun.intensity = lerp(2.1, .75, g); this.scene.fog.color.copy(HORIZON).lerp(_dark, g * .92).lerp(_void, this.voidK);
   }
+  /** Ẩn sân đền khi đang ở trong vực tối; đèn vẫn giữ. */
+  veil(on) { this.veiled = on; this._show(); }
+  /** Sương vẽ sau cùng nên phải tắt trước khi mực dâng. */
+  haze(on) { this.hazeOff = !on; this._show(); }
+  _show() { for (const o of this.root.children) if (o.isMesh || o.isGroup) o.visible = !this.veiled && !(this.hazeOff && this.hazes.includes(o)); }
 }
-const _dark = new THREE.Color('#0a1622');
+const _dark = new THREE.Color('#0a1622'), _void = new THREE.Color(.004, .007, .014);

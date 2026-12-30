@@ -15,18 +15,17 @@
 
   <section id="start">
     <h1>Dạ Ảnh</h1>
-    <p class="lead">Cô bé không đánh. Thứ đứng sau lưng cô bé mới đánh.</p>
+    <p class="lead">Đừng nhìn vào bóng của cô bé. Nó sẽ nhìn lại.</p>
     <div id="load"><i></i></div>
     <button id="go" disabled>Đang gọi bóng tối…</button>
     <ul class="keys"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> di chuyển</li><li><kbd>J</kbd> đánh</li><li><kbd>K</kbd> nhảy</li><li><kbd>L</kbd> lướt</li><li><kbd>U</kbd><kbd>I</kbd><kbd>O</kbd> chiêu</li><li><kbd>H</kbd> mặt nạ</li></ul>
   </section>
 
   <div class="play">
-    <div id="mood" data-m="doi"><svg viewBox="0 0 64 40" aria-hidden="true"><path class="w" d="M2 20C12 3 52 3 62 20 52 37 12 37 2 20z"/><circle class="p" cx="32" cy="20" r="9"/><circle class="d" cx="32" cy="20" r="3.4"/></svg><div><span>Quỷ ý lượt tới</span><b>Đói</b><small></small></div></div>
     <div id="combo"><b>0</b><span>đòn trúng</span></div>
     <div id="cast"></div>
     <div id="toast" role="status"></div>
-    <div id="decoy">Thế Thân đang đứng thay — thả phím hướng rồi bấm <kbd>L</kbd> để đổi chỗ</div>
+    <div id="decoy">Thế Thân đang đứng thay. Thả phím hướng rồi chạm nhanh <kbd>L</kbd> để đổi chỗ</div>
     <div id="bar"><div id="gauge" title="Thanh bóng tối"><i></i></div><div id="skills"></div></div>
 
     <details id="panel" open>
@@ -34,6 +33,7 @@
       <div class="row"><button data-a="add" title="Phím B">Thêm <kbd>B</kbd></button><button data-a="del" title="Phím N">Bớt <kbd>N</kbd></button><button data-a="clear">Xóa hết</button></div>
       <div class="row"><button data-a="one">1 con</button><button data-a="line">Hàng ngang</button><button data-a="ring">Vòng tròn</button><button data-a="pack">Cụm</button></div>
       <label class="tog"><input type="checkbox" id="mv"> Cho bù nhìn di chuyển</label>
+      <label class="tog"><input type="checkbox" id="nocd"> Bỏ hồi chiêu</label>
       <dl><div><dt>Sát thương mỗi giây</dt><dd id="st-dps">0</dd></div><div><dt>Tổng sát thương</dt><dd id="st-total">0</dd></div><div><dt>Khung hình</dt><dd id="fps">–</dd></div></dl>
       <label class="pick">Chất lượng <select id="quality"></select></label>
       <div class="row"><button data-a="zero">Đặt lại số</button></div>
@@ -45,10 +45,10 @@
     <h2>Cách chơi</h2>
     <div class="cols">
       <table>
-        <tr><th>W A S D</th><td>Di chuyển</td></tr><tr><th>J</th><td>Dạ Thủ: chuỗi 4 đòn. Bàn tay ập tới từ hướng khác nhau mỗi lần, tự ngắm bù nhìn gần nhất. Bấm trên không để ép xuống đất.</td></tr><tr><th>K</th><td>Nhảy. Bấm lần nữa để đạp lên bàn tay bóng.</td></tr><tr><th>L</th><td>Ảnh Độn: lướt, để lại Thế Thân. Thả phím hướng rồi bấm L để đổi chỗ với nó.</td></tr>
-        <tr><th>U</th><td>Phược Ảnh: tay trồi lên từ bóng của mục tiêu và giữ chặt.</td></tr><tr><th>I</th><td>Bách Nhãn: gần tường thì quái chui ra từ tường.</td></tr><tr><th>O</th><td>Dạ Thực: con quái hiện nguyên hình và nuốt trọn.</td></tr><tr><th>H</th><td>Đeo mặt nạ cáo khi thanh bóng tối đầy: quái nhập xác 12 giây.</td></tr>
+        <tr><th>W A S D</th><td>Di chuyển</td></tr><tr><th>J</th><td>Dạ Thủ: chuỗi 4 đòn, bàn tay ập tới từ hướng khác nhau mỗi lần và tự ngắm. Bấm trên không để ép xuống đất.</td></tr><tr><th>K</th><td>Nhảy. Bấm lần nữa để đạp lên bàn tay bóng.</td></tr><tr><th>L</th><td>Ảnh Độn: giữ để chìm xuống bóng và lướt, nhả để trồi lên hất văng địch.</td></tr>
+        <tr><th>U</th><td>Thiên Quyền: hai bàn tay từ hai vòng xoáy gom địch ở chỗ đông nhất, rồi nắm đấm trời giáng xuống.</td></tr><tr><th>I</th><td>Ảnh Xà: rắn bóng trồi từ chân mục tiêu, quấn chặt rồi cắn.</td></tr><tr><th>O</th><td>Bách Nhãn Vực: trăm con mắt mở ra trong bóng tối. Chúng chớp ba lần, lần thứ ba thì bóp nát.</td></tr><tr><th>H</th><td>Đeo mặt nạ cáo khi thanh bóng tối đầy.</td></tr>
       </table>
-      <div><h3>Dấu Nhãn</h3><p>Mỗi đòn gieo một con mắt lên đầu mục tiêu. Đủ 5 mắt thì bàn tay khổng lồ hiện ra bóp nát.</p><h3>Quỷ ý</h3><p>Con quái đổi tâm trạng sau mỗi chiêu, làm U và I ra đòn khác đi. Góc trên bên trái cho bạn biết trước lượt tới.</p><h3>Camera</h3><p><kbd>Q</kbd> <kbd>E</kbd> hoặc kéo chuột để xoay, lăn chuột để zoom. Đứng yên 5 giây để xem ảnh chờ.</p><h3>Bù nhìn</h3><p>Bấm chuột xuống sân để đặt thêm một con. Chúng không chết được.</p></div>
+      <div><h3>Thế Thân</h3><p>Khi lặn, một cái bóng ở lại chỗ cũ và đánh theo bạn. Thả phím hướng rồi chạm nhanh <kbd>L</kbd> để đổi chỗ với nó.</p><h3>Dấu Nhãn</h3><p>Mỗi đòn gieo một con mắt lên đầu mục tiêu. Đủ 5 mắt thì bàn tay khổng lồ hiện ra bóp nát.</p><h3>Camera</h3><p><kbd>Q</kbd> <kbd>E</kbd> hoặc kéo chuột để xoay, lăn chuột để zoom. Đứng yên 5 giây để xem ảnh chờ.</p><h3>Bù nhìn</h3><p>Bấm chuột xuống sân để đặt thêm một con. Chúng không chết được. Tích ô Bỏ hồi chiêu để thử chiêu thoải mái.</p></div>
     </div>
     <button data-a="close">Đóng</button>
   </dialog>

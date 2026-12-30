@@ -1,6 +1,6 @@
 // Camera góc nhìn thứ ba + các cảnh quay riêng cho màn chờ và chiêu O.
 import * as THREE from 'three';
-import { clamp, damp, dampAngle, noise1, lerp } from './util.js';
+import { clamp, damp, noise1, lerp, wrapPi } from './util.js';
 
 const _t = new THREE.Vector3(), _p = new THREE.Vector3(), _d = new THREE.Vector3();
 export class CameraRig {
@@ -14,6 +14,8 @@ export class CameraRig {
   /** Cảnh quay riêng: fn(t, out) điền out.pos / out.at / out.fov / out.roll / out.shift, out.lift (ống kính trượt ngang, dọc; -1..1). */
   play(fn, inDur = .35, outDur = .7) { this.shot = { fn, t: 0, in: inDur, out: outDur, ending: false }; }
   stop() { if (this.shot) this.shot.ending = true; }
+  /** Ngả tầm nhìn về phía điểm p trong `sec` giây cho chiêu tầm xa. Người chơi vẫn xoay được camera. */
+  assist(p, sec, w = .4, zoom = 2, o = {}) { this.as = { p: p.clone(), t: sec, w, zoom, up: o.up ?? .5, tilt: o.tilt ?? 0, side: o.side ?? 0 }; }
   cut() { this.shotW = this.shot && !this.shot.ending ? 1 : 0; }
   update(dt, input, hero) {
     this.time += dt; const free = !this.shot || this.shot.ending;
@@ -25,9 +27,10 @@ export class CameraRig {
       // tự xoay nhẹ ra sau lưng khi chạy ngang, để không cần đụng chuột
       if (hero.moving && this.userTurn <= 0) { const side = Math.sin(hero.yaw - this.yaw - Math.PI); this.yaw += side * dt * .75; }
     }
-    this.dist = damp(this.dist, this.wantDist + (hero.zoomOut || 0), 4, dt);
-    _t.copy(hero.pos); _t.y += 1.12; this.target.x = damp(this.target.x, _t.x, 9, dt); this.target.z = damp(this.target.z, _t.z, 9, dt); this.target.y = damp(this.target.y, _t.y, hero.pos.y > this.target.y ? 5 : 8, dt);
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const A = this.as; this.aw = damp(this.aw || 0, A && A.t > 0 ? 1 : 0, A && A.t > 0 ? 4.5 : 2.6, dt); if (A) { A.t -= dt; if (A.t <= 0 && this.aw < .02) this.as = null; else if (A.t > 0 && this.userTurn <= 0 && free) { const dx = A.p.x - hero.pos.x, dz = A.p.z - hero.pos.z; if (dx * dx + dz * dz > 2) { const off = wrapPi(Math.atan2(-dx, -dz) - this.yaw), lim = .42; if (Math.abs(off) > lim) this.yaw += (off - Math.sign(off) * lim) * (1 - Math.exp(-dt * 4.5)); } } }
+    this.dist = damp(this.dist, this.wantDist + (A ? A.zoom * this.aw : 0), 4, dt);
+    _t.copy(hero.pos); _t.y += 1.12; if (A) { _t.x = lerp(_t.x, A.p.x, A.w * this.aw); _t.z = lerp(_t.z, A.p.z, A.w * this.aw); _t.y += A.up * this.aw; _t.x += Math.cos(this.yaw) * A.side * this.aw; _t.z -= Math.sin(this.yaw) * A.side * this.aw; } this.target.x = damp(this.target.x, _t.x, 9, dt); this.target.z = damp(this.target.z, _t.z, 9, dt); this.target.y = damp(this.target.y, _t.y, hero.pos.y > this.target.y ? 5 : 8, dt);
+    const pt = clamp(this.pitch + (A ? A.tilt * this.aw : 0), .02, 1.05), cp = Math.cos(pt), sp = Math.sin(pt);
     _p.set(this.target.x + Math.sin(this.yaw) * cp * this.dist, this.target.y + sp * this.dist, this.target.z + Math.cos(this.yaw) * cp * this.dist);
     const r = Math.hypot(_p.x, _p.z), lim = 13.0; if (r > lim) { const k = lim / r; _p.x *= k; _p.z *= k; _p.y += (r - lim) * .34; }
     _p.y = Math.max(_p.y, .3); let fov = 42, roll = 0, shift = 0, lift = 0; _d.copy(this.target);

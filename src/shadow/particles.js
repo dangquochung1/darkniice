@@ -47,8 +47,8 @@ export class Sparks extends Pool {
   constructor(scene, n = 500) {
     super(scene, n, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: /* glsl */`attribute vec4 aA, aB, aC; varying vec2 vUv; varying vec4 vC; void main(){ vec4 mv = viewMatrix * vec4(aA.xyz, 1.); vec2 v = (viewMatrix * vec4(aB.xyz, 0.)).xy; float l = length(v); vec2 d = l > 1e-3 ? v / l : vec2(0., 1.); vec2 n = vec2(-d.y, d.x); mv.xy += (n * position.x + d * position.y * (1. + min(l * aB.w, 9.))) * aA.w; vUv = uv * 2. - 1.; vC = aC; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: /* glsl */`varying vec2 vUv; varying vec4 vC; void main(){ float r = length(vUv); float a = smoothstep(1., 0., r); gl_FragColor = vec4(vC.rgb * (a * a * vC.a + smoothstep(.35, 0., r) * vC.a), 1.); }`,
+      vertexShader: /* glsl */`attribute vec4 aA, aB, aC; varying vec2 vUv; varying vec4 vC; void main(){ vec4 mv = viewMatrix * vec4(aA.xyz, 1.); vec2 v = (viewMatrix * vec4(aB.xyz, 0.)).xy; float l = length(v); vec2 d = l > 1e-3 ? v / l : vec2(0., 1.); vec2 n = vec2(-d.y, d.x); float sz = aA.w * clamp(-mv.z * .22, .25, 1.); mv.xy += (n * position.x * .72 + d * position.y * (1. + min(l * aB.w, 7.))) * sz; vUv = uv * 2. - 1.; vC = aC; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: /* glsl */`varying vec2 vUv; varying vec4 vC; void main(){ float r = length(vUv), w = fwidth(r) + .02, a = smoothstep(.86 + w, .86 - w, r); if (a < .01) discard; gl_FragColor = vec4(mix(vC.rgb * .85, vec3(1.), smoothstep(.62, .3, r)) * a * vC.a, 1.); }`,
     }), 8);
   }
   spark(x, y, z, o = {}) { return this.add({ x, y, z, vx: o.vx ?? 0, vy: o.vy ?? 0, vz: o.vz ?? 0, s: o.s ?? .05, life: o.life ?? rand(.3, .8), t: 0, g: o.g ?? 3, drag: o.drag ?? 2, st: o.st ?? .5, c: o.c ?? [.55, 1.0, 1.35], a: o.a ?? 1 }); }

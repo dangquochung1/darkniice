@@ -1,6 +1,6 @@
 # Dạ Ảnh
 
-Nhân vật hành động 3D chơi trên trình duyệt. Cô bé tóc bạc mặc kimono không đánh; con quái nhiều mắt đứng sau lưng cô bé mới đánh.
+Nhân vật hành động 3D chơi trên trình duyệt: cô bé tóc bạc mặc kimono và con quái bóng tối nhiều mắt sau lưng.
 
 ## Chạy
 
@@ -19,11 +19,11 @@ Rồi mở `http://localhost:8080`. Cần trình duyệt có WebGL2 (Chrome, Edg
 | W A S D | Di chuyển |
 | J | **Dạ Thủ**: chuỗi 4 đòn, bàn tay ập tới từ hướng khác nhau mỗi lần. Bấm trên không để ép xuống đất |
 | K | Nhảy; bấm lần nữa để đạp lên bàn tay bóng |
-| L | **Ảnh Độn**: lướt và để lại Thế Thân. Thả phím hướng rồi bấm L để đổi chỗ với nó |
-| U | **Phược Ảnh**: tay trồi lên từ bóng của mục tiêu, giữ chặt cả nhóm |
-| I | **Bách Nhãn**: gần tường thì quái chui ra từ tường, xa tường thì ra từ con quái sau lưng |
-| O | **Dạ Thực**: con quái hiện nguyên hình và nuốt trọn |
-| H | Đeo mặt nạ cáo khi thanh bóng tối đầy: quái nhập xác 12 giây |
+| L | **Ảnh Độn**: giữ để chìm xuống bóng và lướt, nhả để trồi lên hất văng địch |
+| U | **Thiên Quyền**: hai bàn tay từ hai vòng xoáy gom địch ở chỗ đông nhất, rồi nắm đấm trời giáng xuống |
+| I | **Ảnh Xà**: rắn bóng trồi từ chân mục tiêu, quấn chặt rồi cắn |
+| O | **Bách Nhãn Vực**: trăm con mắt mở ra trong bóng tối, chớp ba lần, lần thứ ba thì bóp nát |
+| H | Đeo mặt nạ cáo khi thanh bóng tối đầy |
 | B / N | Thêm / bớt bù nhìn. Bấm chuột xuống sân để đặt đúng chỗ |
 | Q E, kéo chuột, lăn chuột | Xoay và phóng camera |
 | T, M, Tab | Ảnh chờ, tắt tiếng, hướng dẫn |
@@ -31,9 +31,8 @@ Rồi mở `http://localhost:8080`. Cần trình duyệt có WebGL2 (Chrome, Edg
 ## Cơ chế
 
 - **Dấu Nhãn**: mỗi đòn gieo một mắt lên mục tiêu, đủ 5 mắt thì bàn tay khổng lồ bóp nát.
-- **Thế Thân**: bản sao bóng lặp lại đòn của bạn với độ trễ nhỏ, 7 giây.
-- **Quỷ Ý**: tâm trạng quái (Đói, Tò mò, Cuồng) đổi sau mỗi chiêu và làm U, I ra đòn khác. Góc trên bên trái báo trước lượt tới.
-- **Mặt nạ cáo**: J thành vuốt khổng lồ, hồi chiêu nhanh gấp đôi.
+- **Thế Thân**: khi lặn, một cái bóng ở lại chỗ cũ 7 giây và đánh theo bạn. Thả phím hướng rồi chạm nhanh L để đổi chỗ với nó.
+- **Bỏ hồi chiêu**: ô trong bảng bên phải, để thử chiêu thoải mái.
 
 ## Mã nguồn
 
@@ -41,8 +40,9 @@ Rồi mở `http://localhost:8080`. Cần trình duyệt có WebGL2 (Chrome, Edg
 |---|---|
 | `src/core` | Dựng hình, hậu kỳ, camera, phím, âm thanh |
 | `src/world` | Sân đền, tường, cỏ, trời |
-| `src/hero` | Xương, IK, dáng, xương lò xo, chiêu thức |
-| `src/shadow` | Bàn tay, thân quái, mắt, khói, hiệu ứng |
+| `src/hero` | Xương, IK, dáng, xương lò xo, vật liệu của cô bé |
+| `src/skills` | Chiêu thức: `base.js` khung chung, `normal.js` dạng thường, `night.js` dạng H |
+| `src/shadow` | Bàn tay, thân quái, rắn, vòng xoáy, vực mắt, khói, hiệu ứng |
 | `src/dummy` | Bù nhìn bất tử |
 | `src/title.js` | Bố cục ảnh chờ, đo từ ảnh gốc |
 | `models` | Mô hình GLB gốc, mở được bằng Blender |
@@ -55,7 +55,7 @@ Sửa file trong `models` xong thì chạy lệnh này để trang web nhận b�
 python3 tools/pack_models.py
 ```
 
-Muốn chỉnh sát thương, hồi chiêu: `src/hero/skills.js`. Muốn chỉnh dáng: `src/hero/poses.js`.
+Muốn chỉnh sát thương, hồi chiêu: `src/skills`. Muốn chỉnh dáng: `src/hero/poses.js`.
 
 ## Mô hình được tạo thế nào
 
@@ -68,6 +68,7 @@ Cô bé dựng hoàn toàn bằng code trong `tools/hero`, theo tranh thiết k�
 | `head.py` | Mặt, mắt và biểu cảm, kéo về tỉ lệ trẻ con |
 | `hair.py` | Từng lọn tóc, bím ba lọn |
 | `hand.py` | Bàn tay tạc bằng khối ngầm (SDF) |
+| `mask.py` | Mặt nạ cáo: khối SDF, hoa văn vector, hoa, dây, tua rua |
 | `paint.py`, `motifs.json` | Texture vẽ bằng nét vector: hoa anh đào, chữ vàng, lá sen |
 | `build.py` | Ghép lại, nướng bóng kẽ, xuất `models/hero.glb` và `assets/tex` |
 
@@ -76,12 +77,16 @@ python tools/hero/build.py AvatarSample_A.vrm
 ```
 
 ```bash
+python tools/hero/mask.py models/mask.glb assets/tex/mask.webp
+```
+
+```bash
 python tools/pack_models.py
 ```
 
-Cần Python có `bpy numpy scipy pillow skia-python scikit-image fast-simplification`. File `AvatarSample_A.vrm` là `model.vrm` trong gói npm `@v-idol/vidol-agent-sample-a@1.0.0`.
+Cần Python có `bpy numpy scipy pillow skia-python scikit-image fast-simplification trimesh`. File `AvatarSample_A.vrm` là `model.vrm` trong gói npm `@v-idol/vidol-agent-sample-a@1.0.0`.
 
-Bàn tay quái, thân quái, mặt nạ và bù nhìn cũng tạc bằng code, trong `tools` và `src`.
+Bàn tay quái, thân quái, rắn và bù nhìn cũng tạc bằng code, trong `tools` và `src`.
 
 ## Nguồn sử dụng
 

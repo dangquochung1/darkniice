@@ -40,6 +40,16 @@ export class AudioSys {
       case 'step': N('lowpass', 700, 240, .8, .05 * p, .002, .06); break;
       case 'ui': T('triangle', 660, 880, .06, .004, .08); break;
       case 'deny': T('triangle', 160, 120, .08, .004, .12); break;
+      case 'sink': N('lowpass', 900, 120, 1.4, .42, .02, .34, true); T('sine', 170, 44, .26, .01, .34); for (let i = 0; i < 4; i++) T('sine', rand(240, 420), rand(520, 900), .035, .004, .05, true, .08 + i * .06); break;
+      case 'emerge': N('lowpass', 140, 1500, 1, .52, .02, .22, true); T('sine', 62, 150, .34, .01, .20); for (let i = 0; i < 6; i++) N('bandpass', rand(900, 2600), rand(400, 900), 3, .10, .002, .06, true, .06 + i * .035); break;
+      case 'vortex': T('sawtooth', 64 * p, 210 * p, .09, .30, .55, true); N('bandpass', 260, 2100 * p, 2.6, .24, .34, .45, true); T('sine', 880 * p, 220, .05, .05, .9, true); break;
+      case 'clap': N('lowpass', 1300, 120, .8, .60, .002, .26, true); T('sine', 110, 38, .60, .002, .30, true); break;
+      case 'hiss': N('highpass', 5200, 7400, .7, .13, .015, .13, true); N('bandpass', 3100, 4200, 5, .07, .01, .10, true, .05); break;
+      case 'squeeze': N('bandpass', 260, 700, 6, .34, .03, .14); T('sawtooth', 70, 104, .10, .03, .16, true); break;
+      case 'void': T('sine', 74, 24, .55, .30, 1.5, true); N('lowpass', 1400, 60, 1, .42, .25, 1.1, true); T('sine', 1480, 370, .03, .3, 1.4, true); break;
+      case 'blink': N('lowpass', 420, 60, 1, .34, .01, .12); T('sine', 58, 36, .50, .006, .40, true); break;
+      case 'open': for (let i = 0; i < 9; i++) T('sine', rand(900, 2600), rand(1000, 2900), .028, .005, .35, true, i * .02); T('triangle', 98, 147, .20, .02, .9, true); break;
+      case 'sting': for (const f of [233, 247, 349, 370]) T('sawtooth', f, f * .985, .040 * p, .008, .9, true); N('highpass', 3000, 6000, 1, .08, .002, .22, true); break;
       case 'plop': N('lowpass', 600, 160, 1, .16, .003, .12); T('sine', 210, 90, .12, .003, .12); break;
     }
   }
