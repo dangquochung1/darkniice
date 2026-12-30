@@ -5,7 +5,7 @@ import { mergeGeometries } from '../../vendor/jsm/utils/BufferGeometryUtils.js';
 import { FxMaterial } from '../core/grade.js';
 import { NOISE } from '../core/glsl.js';
 import { shared } from './materials.js';
-import { clamp, damp, lerp, noise1, rand, TAU, smooth, ease } from '../core/util.js';
+import { clamp, damp, lerp, noise1, rand, TAU, smooth } from '../core/util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), K = 56, RINGS = 180, SEG = 14, TURNS = 2.5, REACH = 1.45;
 const _a = V(), _b = V(), _c = V(), _x = V(), _y = V(), _z = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();

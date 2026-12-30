@@ -1,7 +1,7 @@
 // Bù nhìn rơm bất tử: đội nón lá, lắc lư như con lật đật, bị nhấc/kéo/nện rồi tự nhảy về chỗ.
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/jsm/utils/BufferGeometryUtils.js';
-import { damp, rand, clamp, TAU, smooth, lerp } from '../core/util.js';
+import { damp, rand, clamp, TAU } from '../core/util.js';
 import { groundHeight, ARENA_R } from '../world/world.js';
 
 let _s = 11; const rnd = () => { _s = (_s * 16807) % 2147483647; return _s / 2147483647; }, rr = (a, b) => a + rnd() * (b - a);

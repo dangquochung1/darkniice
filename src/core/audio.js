@@ -50,6 +50,16 @@ export class AudioSys {
       case 'blink': N('lowpass', 420, 60, 1, .34, .01, .12); T('sine', 58, 36, .50, .006, .40, true); break;
       case 'open': for (let i = 0; i < 9; i++) T('sine', rand(900, 2600), rand(1000, 2900), .028, .005, .35, true, i * .02); T('triangle', 98, 147, .20, .02, .9, true); break;
       case 'sting': for (const f of [233, 247, 349, 370]) T('sawtooth', f, f * .985, .040 * p, .008, .9, true); N('highpass', 3000, 6000, 1, .08, .002, .22, true); break;
+      case 'caw': for (let i = 0; i < 5; i++) { const f = rand(620, 980) * (p > 1 ? 1.1 : 1), d = i * rand(.03, .07); T('sawtooth', f, f * .62, .055, .012, .13, true, d); N('bandpass', f * 1.9, f * 1.2, 5, .11, .01, .12, true, d); } break;
+      case 'wing': for (let i = 0; i < 4; i++) N('bandpass', 520 * p, 170, .9, .26, .02, .10, false, i * .055); N('lowpass', 420, 110, .9, .30, .03, .26); break;
+      case 'spear': for (let i = 0; i < 5; i++) { N('highpass', 2400, 5200, 1, .11, .002, .07, false, i * .012); T('triangle', 420, 90, .09, .002, .10, false, i * .012); } N('lowpass', 1200, 160, .9, .36, .004, .16); break;
+      case 'pop': for (let i = 0; i < 10; i++) T('sine', rand(190, 360), rand(520, 820), .05, .004, .07, true, i * .022); break;
+      case 'beam2': { T('sawtooth', 98, 131, .10, .08, 1.0, true); T('square', 587, 622, .022, .05, 1.0, true); N('bandpass', 2600, 5200, 3, .07, .1, .95, true); break; }
+      case 'laugh': for (let i = 0; i < 7; i++) { const f = 150 * p * (1 - i * .035), d = i * .085; T('sawtooth', f * 1.25, f * .8, .085, .008, .070, true, d); N('bandpass', f * 5, f * 3.4, 4, .10, .008, .06, true, d); } break;
+      case 'chomp': for (let i = 0; i < 3; i++) N('bandpass', 2100 - i * 380, 620, 2.6, .32, .001, .045, true, i * .016); T('sine', 120, 42, .42, .002, .20); break;
+      case 'growl': { const o = T('sawtooth', 58 * p ** .3, 41, .20 * Math.min(1.4, p), .16, 1.0, true); void o; for (let i = 0; i < 10; i++) N('lowpass', rand(180, 340), 90, 2, .16, .015, .07, false, i * .085); T('sine', 44, 33, .34, .1, 1.1, true); break; }
+      case 'tug': N('bandpass', 1700, 900, 7, .14, .004, .12, true); T('triangle', 205, 188, .10, .004, .18, true); break;
+      case 'chain': for (let i = 0; i < 6; i++) { T('square', rand(1300, 3100), rand(900, 2100), .030, .001, .16, true, i * .018); N('bandpass', rand(2400, 5200), 1500, 6, .16, .001, .06, true, i * .02); } T('sine', 140, 50, .40, .002, .22, true); break;
       case 'plop': N('lowpass', 600, 160, 1, .16, .003, .12); T('sine', 210, 90, .12, .003, .12); break;
     }
   }

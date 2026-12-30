@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FxMaterial } from '../core/grade.js';
 import { mergeGeometries } from '../../vendor/jsm/utils/BufferGeometryUtils.js';
 import { NOISE, noiseUniform } from '../core/glsl.js';
-import { TAU, rand, lerp, smooth, clamp } from '../core/util.js';
+import { TAU, lerp, smooth, clamp } from '../core/util.js';
 
 export const ARENA_R = 15.5;               // bán kính sân đấu
 export const COURT_R = 9.5;                // sân lát đá
@@ -32,7 +32,7 @@ export class World {
     this.scene = scene; this.time = { value: 0 }; this.gloom = { value: 0 };
     this.root = new THREE.Group(); scene.add(this.root);
     scene.fog = new THREE.FogExp2(HORIZON.getHex(), 0.0125);
-    this.walls = []; this.voidK = 0; this.hazes = []; this.veiled = this.hazeOff = false;
+    this.walls = []; this.voidK = 0; this.paleK = 0; this.hazes = []; this.veiled = this.hazeOff = false;
     this._sky(tex.pano); this._lights(); this._ground(tex.stone); this._grass(); this._walls(); this._torii(); this._lanterns(); this._tree(); this._posts(); this._petals(); this._mist(); this._hills();
   }
 
@@ -297,7 +297,7 @@ export class World {
   update(dt, focus) {
     this.time.value += dt; const t = this.time.value; const f = .86 + Math.sin(t * 9) * .05 + Math.sin(t * 23.7) * .05; this.glowMat.color.setRGB(.9 * f, 2.0 * f, 2.6 * f);
     if (focus) { this.sun.target.position.set(focus.x * .6, 0, focus.z * .6); this.sun.position.set(5 + focus.x * .6, 15, -17 + focus.z * .6); }
-    const g = this.gloom.value; this.hemi.intensity = lerp(1.75, .62, g); this.sun.intensity = lerp(2.1, .75, g); this.scene.fog.color.copy(HORIZON).lerp(_dark, g * .92).lerp(_void, this.voidK);
+    const g = this.gloom.value; this.hemi.intensity = lerp(1.75, .62, g); this.sun.intensity = lerp(2.1, .75, g); this.scene.fog.color.copy(HORIZON).lerp(_dark, g * .92).lerp(_void, this.voidK * (1 - this.paleK)).lerp(_pale, this.voidK * this.paleK); this.scene.fog.density = .0125 * (1 - .52 * this.voidK * this.paleK);
   }
   /** Ẩn sân đền khi đang ở trong vực tối; đèn vẫn giữ. */
   veil(on) { this.veiled = on; this._show(); }
@@ -305,4 +305,4 @@ export class World {
   haze(on) { this.hazeOff = !on; this._show(); }
   _show() { for (const o of this.root.children) if (o.isMesh || o.isGroup) o.visible = !this.veiled && !(this.hazeOff && this.hazes.includes(o)); }
 }
-const _dark = new THREE.Color('#0a1622'), _void = new THREE.Color(.004, .007, .014);
+const _dark = new THREE.Color('#0a1622'), _void = new THREE.Color(.004, .007, .014), _pale = new THREE.Color('#c9cdd0');

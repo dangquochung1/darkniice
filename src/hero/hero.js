@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from '../../vendor/jsm/utils/SkeletonUtils.js';
 import { Rig, Springs, L, N, mix } from './rig.js';
-import { idle, ref, puppet, run, air, dash, CLIPS } from './poses.js';
+import { idle, ref, run, air, dash, CLIPS } from './poses.js';
 import { dress, toonMaterial, outlineMaterial, heroUniforms } from './look.js';
 import { FxMaterial } from '../core/grade.js';
 import { shadowMaterial } from '../shadow/materials.js';
@@ -27,7 +27,7 @@ export class Hero {
       const all = []; maskGltf.scene.traverse((o) => { if (o.isMesh) all.push(o); }); for (const o of all) { const k = o.material.name; o.material = M[k]; o.castShadow = k !== 'glow'; o.frustumCulled = false; o.renderOrder = k === 'glow' ? 5 : 3; if (k === 'glow') this.maskEyes = o; if (k === 'mask') { const l = new THREE.Mesh(o.geometry, line); l.frustumCulled = false; l.renderOrder = 3; o.parent.add(l); } } this.mask.add(maskGltf.scene);
     }
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = Math.PI; this.wantYaw = Math.PI; this.speed = 0; this.grounded = true; this.jumps = 0; this.phase = 0; this.moving = false; this.turn = 0; this.time = 0;
-    this.v = new Float32Array(N); this.b = new Float32Array(N); this.c = new Float32Array(N); this.clip = null; this.clipT = 0; this.clipW = 0; this.old = null; this.lock = 0; this.root_ = 0; this.dis = 0; this.disTo = 0; this.hidden = false; this.pose = 'normal'; this.wRef = 0; this.wPup = 0; this.wAir = 0; this.wRun = 0; this.wDash = 0; this.dashing = false; this.noGrav = 0; this.hist = []; this.blink = 2; this.lean = 0; this.maxSpeed = 4.7; this.sink = 0; this.sinkTo = 0; this.glide = 0; this.onStep = null; this.onLand = null;
+    this.v = new Float32Array(N); this.b = new Float32Array(N); this.c = new Float32Array(N); this.clip = null; this.clipT = 0; this.clipW = 0; this.old = null; this.lock = 0; this.root_ = 0; this.dis = 0; this.disTo = 0; this.hidden = false; this.pose = 'normal'; this.wRef = 0; this.wAir = 0; this.wRun = 0; this.wDash = 0; this.dashing = false; this.noGrav = 0; this.hist = []; this.blink = 2; this.lean = 0; this.maxSpeed = 4.7; this.sink = 0; this.sinkTo = 0; this.glide = 0; this.night = 0; this.nightTo = 0; this.spin = 0; this.onStep = null; this.onLand = null;
   }
   bone(n) { return this.rig.bones[n].o; }
   bonePos(n, out) { return out.setFromMatrixPosition(this.bone(n).matrixWorld); }
@@ -49,13 +49,13 @@ export class Hero {
   }
   animate(dt, playing = true) {
     this.time += dt; const t = this.time, v = this.v; this.lock = Math.max(0, this.lock - dt); const sp = clamp(this.speed / 4.7, 0, 1.25);
-    this.wRun = damp(this.wRun, this.grounded && this.speed > .35 ? 1 : 0, 11, dt); this.wAir = damp(this.wAir, this.grounded || this.dashing ? 0 : 1, 13, dt); this.wDash = damp(this.wDash, this.dashing ? 1 : 0, 26, dt); this.wRef = damp(this.wRef, this.pose === 'ref' ? 1 : 0, this.pose === 'ref' ? 2.6 : 8, dt); this.wPup = damp(this.wPup, this.pose === 'puppet' ? 1 : 0, 6, dt);
-    const st = lerp(.60, .42, Math.min(sp, 1)), A = lerp(.13, .235, Math.min(sp, 1)), cyc = 2 * A / st; const ph0 = this.phase; this.phase = (this.phase + this.speed * dt / Math.max(cyc, .1)) % 1; if (this.wRun > .5 && this.wPup < .5 && ((ph0 < .5) !== (this.phase < .5))) this.onStep?.(this.phase < .5 ? 'R' : 'L', sp);
-    idle(v, t); if (this.wRun > .002) mix(v, run(this.b, this.phase, Math.min(sp, 1), this.turn), this.wRun); if (this.wPup > .002) { puppet(this.b, t); const l = Math.min(sp, 1); this.b[L.hipR] += .30 * l; this.b[L.hd] -= .18 * l; this.b[L.RH + 2] -= .7 * l; this.b[L.LH + 2] -= .7 * l; mix(v, this.b, this.wPup); } if (this.wRef > .002) mix(v, ref(this.b, t), this.wRef); if (this.wAir > .002) mix(v, air(this.b, this.vel.y, t), this.wAir * (1 - this.wPup * .7)); if (this.wDash > .002) mix(v, dash(this.b, 1), this.wDash);
+    this.wRun = damp(this.wRun, this.grounded && this.speed > .35 ? 1 : 0, 11, dt); this.wAir = damp(this.wAir, this.grounded || this.dashing ? 0 : 1, 13, dt); this.wDash = damp(this.wDash, this.dashing ? 1 : 0, 26, dt); this.wRef = damp(this.wRef, this.pose === 'ref' ? 1 : 0, this.pose === 'ref' ? 2.6 : 8, dt);
+    const st = lerp(.60, .42, Math.min(sp, 1)), A = lerp(.13, .235, Math.min(sp, 1)), cyc = 2 * A / st; const ph0 = this.phase; this.phase = (this.phase + this.speed * dt / Math.max(cyc, .1)) % 1; if (this.wRun > .5 && ((ph0 < .5) !== (this.phase < .5))) this.onStep?.(this.phase < .5 ? 'R' : 'L', sp);
+    idle(v, t); if (this.wRun > .002) mix(v, run(this.b, this.phase, Math.min(sp, 1), this.turn), this.wRun); if (this.wRef > .002) mix(v, ref(this.b, t), this.wRef); if (this.wAir > .002) mix(v, air(this.b, this.vel.y, t), this.wAir); if (this.wDash > .002) mix(v, dash(this.b, 1), this.wDash);
     const mv = this.wRun * .92; if (this.old) { this.old.w -= dt / this.old.c.out; if (this.old.w <= 0) this.old = null; else this.old.c.apply(v, this.old.t, this.old.w, mv); }
     if (this.clip) { const c = this.clip; this.clipT += dt * this.clipSpeed; const end = this.clipT >= c.dur; this.clipW = end ? this.clipW - dt / c.out : Math.min(1, this.clipW + dt / c.in); if (end && this.clipW <= 0) this.clip = null; else c.apply(v, Math.min(this.clipT, c.dur), clamp(this.clipW), Math.max(mv, this.wAir)); }
     this.sink += clamp(this.sinkTo - this.sink, -dt / .13, dt / .16); const sk = this.sink; heroUniforms.uClipY.value = sk > .001 ? this.pos.y + .015 : -99;
-    this.rig.apply(v); this.root.position.copy(this.pos); this.root.position.y += this.wPup * .16 * (1 - this.wAir) - sk * sk * (3 - 2 * sk) * 1.62; this.root.rotation.y = this.yaw; this.dis = damp(this.dis, this.disTo, 16, dt); heroUniforms.uDis.value = this.dis; heroUniforms.uTimeH.value = t; this.root.visible = !this.hidden && this.dis < .98 && sk < .995; this.mask.visible = this.root.visible; this.root.updateMatrixWorld(true); this.springs.update(dt);
+    this.rig.apply(v); this.root.position.copy(this.pos); this.root.position.y -= sk * sk * (3 - 2 * sk) * 1.62; this.root.rotation.y = this.yaw + this.spin; this.dis = damp(this.dis, this.disTo, 16, dt); this.night += clamp(this.nightTo - this.night, -dt / .45, dt / .55); heroUniforms.uNight.value = this.night; this.maskGlow.value = clamp(this.night * 3 - 2); heroUniforms.uDis.value = this.dis; heroUniforms.uTimeH.value = t; this.root.visible = !this.hidden && this.dis < .98 && sk < .995; this.mask.visible = this.root.visible; this.root.updateMatrixWorld(true); this.springs.update(dt);
     this._face(dt);
     this._mask(dt); this.hist.push(new Float32Array(v)); if (this.hist.length > 40) this.hist.shift();
   }

@@ -67,7 +67,7 @@ export class Tableau {
   _drive(m, h, p, f, i, dt) {
     const t = this.g.time, creep = Math.sin(t * .42 + i) * h.sway; this.local(_a, p[0] + creep * (p[0] > 0 ? -1 : 1), p[1] + Math.sin(t * .63 + i * 1.7) * h.sway, p[2] + Math.cos(t * .5 + i) * h.sway); m.aim(_a, this.dir(_b, h.d[0], h.d[1] + Math.sin(t * .5 + i) * .04, h.d[2]), this.dir(_c, ...h.u), this.t > 5 ? 6 : 2.2, dt); this.local(m.anchor, ...f); this.dir(m.anchorTan, ...h.t).normalize();
   }
-  exit(k = 6) { if (!this.on) return; this.on = false; const { hero, demon } = this.g; hero.pose = this.g.skills?.possess > 0 ? 'puppet' : 'normal'; demon.setMode(this.g.skills?.possess > 0 ? 'possess' : 'lurk'); for (const h of this.hands) h.hide(k); for (const m of this.imps) { m.k = k; m.hide(); } this.hands = []; this.imps = []; }
+  exit(k = 6) { if (!this.on) return; this.on = false; const { hero, demon } = this.g; hero.pose = 'normal'; demon.setMode(this.g.skills?.form === 'night' ? 'hidden' : 'lurk'); for (const h of this.hands) h.hide(k); for (const m of this.imps) { m.k = k; m.hide(); } this.hands = []; this.imps = []; }
   update(dt) {
     if (this.on) this.t += dt; const p = this.parallax; p.x = damp(p.x, p.tx, 3, dt); p.y = damp(p.y, p.ty, 3, dt);
     this.grow = damp(this.grow, this.on ? 1 : 0, this.on ? 1.6 : 7, dt); const G = this.grass; G.visible = this.grow > .02; G.material.uniforms.uGrow.value = this.grow; if (this.on) { G.position.copy(this.g.hero.pos); G.rotation.y = this.yaw; }

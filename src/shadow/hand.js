@@ -1,7 +1,7 @@
 // Bàn tay bóng tối: 17 xương, nhiều thế tay, cánh tay Bezier nối về chỗ neo. Dùng lại qua hồ (pool).
 import * as THREE from 'three';
 import * as SkeletonUtils from '../../vendor/jsm/utils/SkeletonUtils.js';
-import { shadowMaterial, armMaterial, shared } from './materials.js';
+import { shadowMaterial, armMaterial } from './materials.js';
 import { damp, clamp, noise1, rand } from '../core/util.js';
 
 const FINGERS = ['index', 'middle', 'ring', 'pinky'];

@@ -46,7 +46,7 @@ export class Smoke extends Pool {
 export class Sparks extends Pool {
   constructor(scene, n = 500) {
     super(scene, n, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       vertexShader: /* glsl */`attribute vec4 aA, aB, aC; varying vec2 vUv; varying vec4 vC; void main(){ vec4 mv = viewMatrix * vec4(aA.xyz, 1.); vec2 v = (viewMatrix * vec4(aB.xyz, 0.)).xy; float l = length(v); vec2 d = l > 1e-3 ? v / l : vec2(0., 1.); vec2 n = vec2(-d.y, d.x); float sz = aA.w * clamp(-mv.z * .22, .25, 1.); mv.xy += (n * position.x * .72 + d * position.y * (1. + min(l * aB.w, 7.))) * sz; vUv = uv * 2. - 1.; vC = aC; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: /* glsl */`varying vec2 vUv; varying vec4 vC; void main(){ float r = length(vUv), w = fwidth(r) + .02, a = smoothstep(.86 + w, .86 - w, r); if (a < .01) discard; gl_FragColor = vec4(mix(vC.rgb * .85, vec3(1.), smoothstep(.62, .3, r)) * a * vC.a, 1.); }`,
     }), 8);

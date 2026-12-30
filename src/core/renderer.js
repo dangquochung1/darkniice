@@ -37,7 +37,7 @@ void main(){
 }`;
 
 const FINAL = /* glsl */`
-uniform sampler2D tSrc, tBloom; uniform vec2 uRes; uniform float uTime, uBloom, uDark, uImpact, uAberr, uFlash, uFade;
+uniform sampler2D tSrc, tBloom; uniform vec2 uRes; uniform float uTime, uBloom, uDark, uImpact, uAberr, uFlash, uFade, uMono;
 uniform vec3 uDarkTint; uniform vec2 uFocus;
 varying vec2 vUv;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -52,11 +52,13 @@ void main(){
     for (int i = 1; i < 5; i++) col += texture2D(tSrc, uv - k * float(i) * 1.6).rgb; col /= 5.;
   } else col = texture2D(tSrc, uv).rgb;
   if (!(dot(col, col) < 1e5)) col = vec3(0.); col = min(col, 1.);
-  vec3 b = clamp(texture2D(tBloom, uv).rgb * uBloom, 0., 1.); col = 1. - (1. - col) * (1. - b);
+  // tranh mực: cả khung hình về đen trắng, riêng mặt nạ (alpha lớn hơn 1) giữ màu
+  if (uMono > .002) { float keep = clamp(texture2D(tSrc, uv).a - 1., 0., 1.), g = dot(col, vec3(.30, .56, .14)); g = pow(smoothstep(.030, .80, g), .86); vec3 ink = mix(vec3(.020, .023, .032), vec3(.955, .962, .968), g); col = mix(col, ink, uMono * (1. - keep)); }
+  vec3 b = clamp(texture2D(tBloom, uv).rgb * uBloom, 0., 1.); b = mix(b, vec3(dot(b, vec3(.30, .56, .14))), uMono); col = 1. - (1. - col) * (1. - b);
   vec2 q = (uv - .5) * vec2(asp, 1.); float r = length(q);
   col *= mix(.86, 1., smoothstep(1.20, .45, r));
   // bóng tối bò vào từ rìa màn hình như mực loang
-  if (uDark > .002) { float n = fbm(q * 3.5 + vec2(uTime * .06, -uTime * .09)), creep = smoothstep(1.02 - uDark * .62, 1.12 - uDark * .30, r + (n - .45) * .55); col = mix(col, uDarkTint, creep * clamp(uDark * 1.6, 0., .97)); }
+  if (uDark > .002) { float n = fbm(q * 3.5 + vec2(uTime * .06, -uTime * .09)), creep = smoothstep(1.02 - uDark * .62, 1.12 - uDark * .30, r + (n - .45) * .55); col = mix(col, mix(uDarkTint, vec3(.030, .033, .042), uMono), creep * clamp(uDark * 1.6, 0., .97)); }
   // khung hình va chạm kiểu anime: đen trắng đảo ngược, mép cắt sắc
   if (uImpact > .001) { float g = dot(col, vec3(.299, .587, .114)), n = vn(q * 40.) - .5, w = .035, lum = smoothstep(.60 - w, .60 + w, g + n * .10); col = mix(col, mix(vec3(.965, .985, 1.), vec3(.03, .045, .09), lum), uImpact); }
   col += uFlash * vec3(.80, .92, 1.) * (1. - uImpact);
@@ -74,14 +76,14 @@ export class Renderer {
     const gl = this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
     gl.toneMapping = THREE.NoToneMapping; gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.info.autoReset = false;
     this.dpr = window.devicePixelRatio || 1; this.mode = 'auto'; this.quality = Math.min(1, 1.75 / this.dpr); this.maxSamples = gl.capabilities.maxSamples || 4;
-    this.fx = { bloom: .85, dark: 0, impact: 0, aberr: 0, flash: 0, fade: 1, focus: new THREE.Vector2(.5, .5) }; this._ms = 16; this._gpu = 0; this._cool = 2;
+    this.fx = { bloom: .85, dark: 0, mono: 0, impact: 0, aberr: 0, flash: 0, fade: 1, focus: new THREE.Vector2(.5, .5) }; this._ms = 16; this._gpu = 0; this._cool = 2;
     const c = gl.getContext(); this.timer = c.getExtension('EXT_disjoint_timer_query_webgl2'); this._q = null; this._c = c;
     this.fsScene = new THREE.Scene(); this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); tri.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
     this.quad = new THREE.Mesh(tri); this.quad.frustumCulled = false; this.fsScene.add(this.quad);
     const mat = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false }), T = () => ({ value: null }), V = () => ({ value: new THREE.Vector2() });
     this.mBright = mat(BRIGHT, { tSrc: T(), uTexel: V() }); this.mDown = mat(DOWN, { tSrc: T(), uTexel: V() }); this.mUp = mat(UP, { tSrc: T(), tAdd: T(), uTexel: V(), uSpread: { value: .92 } });
-    this.mFinal = mat(FINAL, { tSrc: T(), tBloom: T(), uRes: V(), uTime: { value: 0 }, uBloom: { value: 1 }, uDark: { value: 0 }, uImpact: { value: 0 }, uAberr: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 0 }, uDarkTint: { value: new THREE.Color(.03, .05, .10) }, uFocus: { value: this.fx.focus } });
+    this.mFinal = mat(FINAL, { tSrc: T(), tBloom: T(), uRes: V(), uTime: { value: 0 }, uBloom: { value: 1 }, uDark: { value: 0 }, uMono: { value: 0 }, uImpact: { value: 0 }, uAberr: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 0 }, uDarkTint: { value: new THREE.Color(.03, .05, .10) }, uFocus: { value: this.fx.focus } });
     this.resize(); window.addEventListener('resize', () => { this.dpr = window.devicePixelRatio || 1; this.resize(); });
   }
 
@@ -106,7 +108,7 @@ export class Renderer {
     this.mBright.uniforms.tSrc.value = this.main.texture; this.mBright.uniforms.uTexel.value.set(.5 / m[0].w, .5 / m[0].h); this._pass(this.mBright, m[0].d);
     for (let i = 1; i < 5; i++) { this.mDown.uniforms.tSrc.value = m[i - 1].d.texture; this.mDown.uniforms.uTexel.value.set(1 / m[i - 1].w, 1 / m[i - 1].h); this._pass(this.mDown, m[i].d); }
     let src = m[4].d; for (let i = 3; i >= 0; i--) { this.mUp.uniforms.tSrc.value = src.texture; this.mUp.uniforms.tAdd.value = m[i].d.texture; this.mUp.uniforms.uTexel.value.set(.5 / m[i + 1].w, .5 / m[i + 1].h); this._pass(this.mUp, m[i].u); src = m[i].u; }
-    u.tSrc.value = this.main.texture; u.tBloom.value = src.texture; u.uRes.value.set(this.pw, this.ph); u.uTime.value = time; u.uBloom.value = f.bloom * .20; u.uDark.value = f.dark; u.uImpact.value = f.impact; u.uAberr.value = f.aberr; u.uFlash.value = f.flash; u.uFade.value = f.fade; this._pass(this.mFinal, null);
+    u.tSrc.value = this.main.texture; u.tBloom.value = src.texture; u.uRes.value.set(this.pw, this.ph); u.uTime.value = time; u.uBloom.value = f.bloom * .20; u.uDark.value = f.dark; u.uMono.value = f.mono; u.uImpact.value = f.impact; u.uAberr.value = f.aberr; u.uFlash.value = f.flash; u.uFade.value = f.fade; this._pass(this.mFinal, null);
     if (timing) c.endQuery(this.timer.TIME_ELAPSED_EXT); else if (this._q && c.getQueryParameter(this._q, c.QUERY_RESULT_AVAILABLE)) { if (!c.getParameter(this.timer.GPU_DISJOINT_EXT)) { const ms = c.getQueryParameter(this._q, c.QUERY_RESULT) / 1e6; if (ms > 0 && ms < 400) this._gpu = this._gpu ? this._gpu + (ms - this._gpu) * .12 : ms; } c.deleteQuery(this._q); this._q = null; }
   }
 

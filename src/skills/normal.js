@@ -29,7 +29,7 @@ export const normal = {
     },
     /** Trồi lên khỏi vũng bóng, nước mực bắn tung, địch đứng gần bị hất văng. */
     _emerge() {
-      const { hero, demon, fx, audio, smoke } = this.g, p = hero.pos.clone(); hero.play('rise', { lock: 0 }); hero.vel.y = 3.1; hero.pos.y = .01; hero.grounded = false; hero.springs.reset(); demon.pos.copy(p).setY(-.6); demon.scale = .12; demon.dis = .5; if (this.possess > 0) demon.setMode('possess'); this.rouse(1.8); audio.play('emerge'); fx.crown(p.setY(0), 1.7, 1.5, { dur: .55 }); smoke.burst(_a.copy(p).setY(.35), 12, { speed: 4.2, s1: .9, vyk: 1.1, life: .6 });
+      const { hero, demon, fx, audio, smoke } = this.g, p = hero.pos.clone(); hero.play('rise', { lock: 0 }); hero.vel.y = 3.1; hero.pos.y = .01; hero.grounded = false; hero.springs.reset(); demon.pos.copy(p).setY(-.6); demon.scale = .12; demon.dis = .5; this.rouse(1.8); audio.play('emerge'); fx.crown(p.setY(0), 1.7, 1.5, { dur: .55 }); smoke.burst(_a.copy(p).setY(.35), 12, { speed: 4.2, s1: .9, vyk: 1.1, life: .6 });
       this.area(p, 2.5, 165, { power: 1.3, knock: 6.5, up: 4.2, mark: 1, shake: .22 });
     },
 
@@ -78,7 +78,7 @@ export const normal = {
     castO() { const { hero, scripts, hud } = this.g; if (!hero.grounded) { hero.pos.y = 0; hero.vel.y = 0; hero.grounded = true; } const { P } = this.crowd(13); this.begin('O'); this.ulting = true; hero.vel.set(0, 0, 0); hero.wantYaw = hero.yaw = Math.atan2(P.x - hero.pos.x, P.z - hero.pos.z); hero.play('veil', { lock: 1.5 }); hud.cinema(true); const self = this; scripts.run((function* () { try { yield* self._o(P); } finally { self._endO(); } })(), 'O'); },
     /** Trả lại quyền điều khiển, vực vẫn còn. */
     _freeO() { if (!this.ulting) return; const { hero, rig, hud } = this.g; this.ulting = false; rig.stop(); hud.cinema(false); hero.lock = 0; },
-    _endO() { const { hero, domain, demon } = this.g; this._freeO(); this.g.black = 0; hero.mood = { browSad: .55 }; hero.gazeAt = null; domain.close(); this.fight = 2; if (!this.diving) demon.setMode(this.possess > 0 ? 'possess' : 'fight'); },
+    _endO() { const { hero, domain, demon } = this.g; this._freeO(); this.g.black = 0; hero.mood = { browSad: .55 }; hero.gazeAt = null; domain.close(); this.fight = 2; if (this.form === 'normal' && !this.diving) demon.setMode('fight'); },
     /** Trăm mắt cùng nhắm: màn hình tối đen một nhịp. Trong lúc tối thì gọi swap() để đổi cảnh. */
     *_blink(dark, swap) { const g = this.g, d = g.domain; d.shutTo = 1; g.audio.play('blink'); yield .10; g.black = 1; yield .05; swap(); yield dark; g.black = 0; g._black = .25; d.shutTo = 0; d.eu.uGlow.value = .30; g.scripts.run(tween0(.5, (k) => { d.eu.uGlow.value = .30 * (1 - k); })); },
     *_o(P) {

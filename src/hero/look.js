@@ -86,12 +86,12 @@ export function toonMaterial(opts = {}) {
   const o = { ...DEF, ...opts }, m = new THREE.MeshToonMaterial({ color: o.color, map: o.map, side: o.side, depthWrite: o.depthWrite, fog: false, vertexColors: !!o.vertexColors }); if (o.blend) blendOpaque(m); m.toneMapped = false;
   const v3 = (a) => ({ value: new THREE.Vector3(...a) }), f = (value) => ({ value }), noData = o.noData;
   const u = { ...heroUniforms, ...(o.free ? { uNight: f(0), uDis: heroUniforms.uDis } : {}), uShade: v3(o.shade), uShade2: v3(o.shade2), uRimCol: v3(o.rimCol), uSpecCol: v3(o.specCol), uThr: f(o.thr), uSoft: f(o.soft), uThr2: f(o.thr2), uSoft2: f(o.soft2), uAo: f(o.ao), uRim: f(o.rim), uSpec: f(o.spec), uGloss: f(o.gloss), uSpecSoft: f(o.specSoft) };
-  m.userData.u = u; if (o.kind) m.defines = { ...m.defines, ['TOON_' + o.kind.toUpperCase()]: 1 }; m.customProgramCacheKey = () => 'toon' + o.kind + (o.blend ? 'b' : '') + (noData ? 'n' : '');
+  m.userData.u = u; if (o.kind) m.defines = { ...m.defines, ['TOON_' + o.kind.toUpperCase()]: 1 }; m.customProgramCacheKey = () => 'toon' + o.kind + (o.blend ? 'b' : '') + (noData ? 'n' : '') + (o.free ? 'f' : '');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('varying vec3 vViewPosition;', `varying vec3 vViewPosition;\n${noData ? '' : 'attribute vec4 _data;'}\nvarying vec4 vData; varying vec3 vWp;`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvData = ${noData ? 'vec4(1., 1., 1., 0.)' : '_data'};`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;${noData || o.kind === 'hair' ? '' : `\nif (_data.a > 0.) { mvPosition.xyz *= 1. + _data.a * ${PULL} / max(-mvPosition.z, .3); gl_Position = projectionMatrix * mvPosition; }`}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_toon_pars_fragment>', PARS).replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', MAIN).replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = toS(gl_FragColor.rgb);');
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_toon_pars_fragment>', PARS).replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', MAIN).replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = toS(gl_FragColor.rgb);${o.free ? ' gl_FragColor.a = 2.;' : ''}`);
     if (!s.fragmentShader.includes('float edge = melt(') || !s.fragmentShader.includes('toS(gl_FragColor.rgb)')) throw new Error('toon: three.js đổi mã shader, không chèn được');
   };
   return m;
